@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using NowKit;
+
+namespace NoVRC
+{
+    /// <summary>
+    /// 가드: VRChat 이 켜지면 끄고, 설치되면 지운다.
+    /// 다른 프로그램 · 안티치트 · 백신과 충돌하지 않도록:
+    ///  · 드라이버 · 서비스 · 후킹 · 주입 · hosts · 방화벽 없음. 일반 사용자 권한, 낮은 우선순위
+    ///  · 프로세스는 이름으로만 고른다 (모든 프로세스를 열어 보지 않음). 'launch' · 'start_protected_game' 처럼
+    ///    다른 게임도 쓰는 이름일 때만 최소 권한(PROCESS_QUERY_LIMITED_INFORMATION)으로 경로를 보고 VRChat 폴더일 때만 끈다
+    ///  · 안티치트가 강제 종료를 막으면 싸우지 않고 창 닫기 요청(WM_CLOSE)만 보낸다
+    ///  · 설치 확인은 정해진 폴더만, 10초에 한 번 (디스크 전체 감시 없음)
+    /// </summary>
+    public static class Guard
+    {
+        public static bool On { get => Kit.GetBool("guard", true); set { Kit.Set("guard", value); } }
+        public static bool AutoDelete { get => Kit.GetBool("autoDelete", true); set => Kit.Set("autoDelete", value); }
+        public static bool BlockTools { get => Kit.GetBool("blockTools", false); set => Kit.Set("blockTools", value); }
+        public static bool Notify { get => Kit.GetBool("notify", true); set => Kit.Set("notify", value); }
+
+        public static int Kills { get => (int)Kit.GetNum("stat.kills", 0); private set => Kit.Set("stat.kills", value); }
+        public static int Deletes { get => (int)Kit.GetNum("stat.deletes", 0); private set => Kit.Set("stat.deletes", value); }
+        public static DateTime LastScan;
+        public static string LastEvent = "";
+        public static event Action<string> Notice;
+
+        /// <summary>이름만 보고 끄는 VRChat 프로세스</summary>
+        static readonly string[] GameNames = { "VRChat" };
+        /// <summary>다른 게임도 쓰는 이름 — VRChat 폴더 안의 것일 때만</summary>
+        static readonly string[] SharedNames = { "launch", "start_protected_game" };
+        static readonly string[] ToolNames = { "CreatorCompanion", "VRChat Creator Companion", "vrc-get-gui", "ALCOM" };
+
+        static Thread _t;
+        static volatile bool _stop;
+        static int _tick;
+
+        public static void Start()
+        {
+            if (_t != null) return;
+            try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+            _stop = false;
+            _t = new Thread(Loop) { IsBackground = true, Name = "NoVRC guard", Priority = ThreadPriority.BelowNormal };
+            _t.Start();
+        }
+        public static void Stop() { _stop = true; }
+
+        static void Loop()
+        {
+            while (!_stop)
+            {
+                try
+                {
+                    if (On)
+                    {
+                        int k = KillAll(BlockTools);
+                        if (k > 0) Say(I18n.F("VRChat 을 껐습니다 ({0}개)", k));
+                        if (_tick % 60 == 0) try { History.Read(); } catch { }
+                        if (_tick++ % 10 == 0) { LastScan = DateTime.Now; if (AutoDelete) Sweep(); }
+                    }
+                }
+                catch (Exception ex) { Kit.Log("가드: " + ex.Message); }
+                Thread.Sleep(1000);
+            }
+            _t = null;
+        }
+
+        /// <summary>설치본이 보이면 지운다 (잠겨 있으면 다음 바퀴에 다시)</summary>
+        public static Targets.Result Sweep()
+        {
+            var found = Targets.Game().Where(x => x.Exists).ToList();
+            if (found.Count == 0) return new Targets.Result();
+            KillAll(BlockTools);
+            var r = Targets.Remove(found);
+            if (r.Removed > 0) { Deletes += r.Removed; Say(I18n.F("VRChat 설치 파일을 지웠습니다 ({0}곳, {1})", r.Removed, Fs.Size(r.Bytes))); }
+            return r;
+        }
+
+        static void Say(string s)
+        {
+            LastEvent = DateTime.Now.ToString("HH:mm:ss") + "  " + s;
+            Kit.Log(s);
+            if (Notify) try { Notice?.Invoke(s); } catch { }
+        }
+
+        // ── 프로세스 ──
+        public sealed class Proc { public int Pid; public string Name; public string Path; }
+
+        /// <summary>지금 켜져 있는 VRChat 관련 프로세스</summary>
+        public static List<Proc> Running(bool tools)
+        {
+            var r = new List<Proc>();
+            var dirs = new Lazy<List<string>>(() => Targets.Game().Where(x => !x.IsFile && !x.IsReg).Select(x => x.Path.TrimEnd('\\') + "\\").ToList());
+            void Add(string name, bool shared)
+            {
+                foreach (var p in SafeByName(name))
+                    using (p)
+                    {
+                        string path = ImagePath(p.Id);
+                        if (shared && (path == null || !(dirs.Value.Any(d => path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) || path.IndexOf(@"\VRChat\", StringComparison.OrdinalIgnoreCase) >= 0))) continue;
+                        r.Add(new Proc { Pid = p.Id, Name = p.ProcessName, Path = path });
+                    }
+            }
+            foreach (var n in GameNames) Add(n, false);
+            foreach (var n in SharedNames) Add(n, true);
+            if (tools) foreach (var n in ToolNames) Add(n, false);
+            return r;
+        }
+
+        static Process[] SafeByName(string n) { try { return Process.GetProcessesByName(n); } catch { return new Process[0]; } }
+
+        public static int KillAll(bool tools)
+        {
+            int n = 0;
+            foreach (var p in Running(tools)) if (Kill(p.Pid)) { n++; Kills++; }
+            if (n > 0) History.SawRun();
+            return n;
+        }
+
+        /// <summary>끄기: TerminateProcess → 막히면(안티치트 보호 등) 창 닫기 요청</summary>
+        public static bool Kill(int pid)
+        {
+            var h = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, false, pid);
+            if (h != IntPtr.Zero)
+            {
+                try { if (TerminateProcess(h, 1)) { WaitForSingleObject(h, 3000); return true; } }
+                finally { CloseHandle(h); }
+            }
+            int closed = 0;
+            EnumWindows((hw, l) => { GetWindowThreadProcessId(hw, out int wp); if (wp == pid) { PostMessage(hw, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); closed++; } return true; }, IntPtr.Zero);
+            if (closed > 0) Kit.Log("강제 종료가 막혀 창 닫기 요청을 보냈습니다: pid " + pid);
+            return closed > 0;
+        }
+
+        /// <summary>최소 권한으로 실행 파일 경로만 읽는다</summary>
+        public static string ImagePath(int pid)
+        {
+            var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try { var sb = new StringBuilder(1024); int len = sb.Capacity; return QueryFullProcessImageName(h, 0, sb, ref len) ? sb.ToString(0, len) : null; }
+            finally { CloseHandle(h); }
+        }
+
+        const int PROCESS_TERMINATE = 0x0001, PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, SYNCHRONIZE = 0x00100000, WM_CLOSE = 0x0010;
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateProcess(IntPtr h, uint code);
+        [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder sb, ref int size);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    }
+}
