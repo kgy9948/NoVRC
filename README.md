@@ -7,9 +7,36 @@ VRChat 을 막는 Windows 프로그램 — **켜면 끄고, 설치되면 지우�
 - **가드** — VRChat 이 켜지면 1초 안에 끕니다. 알림 영역에서 조용히 동작하고, Windows 에 로그인하면 자동으로 시작합니다.
 - **설치 감시** — Steam(모든 라이브러리) · Meta(Oculus) · 그 밖의 위치에 VRChat 이 설치되면 바로 지웁니다. 받는 중인 파일과 Steam 설치 기록도 지워서 Steam 이 '설치 안 됨'으로 봅니다.
 - **기록** — VRChat 을 마지막으로 언제 설치 · 실행했는지 (설치 폴더 · VRChat 로그 · Steam 기록, 지운 뒤에도 남김), Steam 누적 플레이 시간.
+- **VR · 애드온 · 제작 도구** — VRChat 과 함께 쓰는 프로그램도 실행을 막고 지웁니다 (묶음 · 앱별로 켜고 끄기). 아래 목록 참고.
+- **관리자 모드 (선택)** — 서비스로 도는 VR 프로그램(Meta · Virtual Desktop 등)까지 막습니다. 작업 스케줄러만 쓰고 서비스 · 드라이버는 설치하지 않습니다.
 - **완전 삭제** — 게임 · 캐시 · 로그 · 설정 · 레지스트리 · `vrchat://` 연결 · Steam 계정별 설정 · 바로 가기 · VRChat Creator Companion(선택) · 찍은 사진(선택)까지.
 - **충돌 없음** — 드라이버 · 서비스 · 후킹 · 주입 · hosts · 방화벽을 쓰지 않고 일반 사용자 권한으로 동작합니다. 다른 게임도 쓰는 EasyAntiCheat · Steam · SteamVR 은 건드리지 않습니다.
 - 다크 · 라이트 · 자동 테마, 한국어 · English
+
+## 찾을 수 있는 프로그램
+
+| 묶음 | 프로그램 | 찾는 곳 |
+|---|---|---|
+| VRChat | VRChat | Steam(모든 라이브러리) · Meta(Oculus) 라이브러리 · `vrchat://` 연결 · LocalLow · 레지스트리 |
+| VR 실행 프로그램 | SteamVR | Steam (앱 250820) · `%LOCALAPPDATA%\openvr` |
+| | Meta Horizon Link (Oculus) | 앱 제거 목록 · 서비스(OVRService 등) |
+| | VIVE Hub · VIVE Streaming | 앱 제거 목록 |
+| | PICO Connect | 앱 제거 목록 |
+| | Virtual Desktop Streamer | 앱 제거 목록 · 서비스 · Steam |
+| | ALVR | 앱 제거 목록 · 실행 파일 이름 |
+| VRChat 애드온 | VRCFaceTracking | 앱 제거 목록 · Microsoft Store 앱 |
+| | SlimeVR | 앱 제거 목록 · SteamVR 드라이버 |
+| | VRCX · VRCOSC · MagicChatbox | 앱 제거 목록 · 데이터 폴더 |
+| | OyasumiVR | Steam · 앱 제거 목록 |
+| | XSOverlay · OVR Toolkit · OVR Advanced Settings · fpsVR · Desktop+ | Steam |
+| | VRCVideoCacher | 실행 파일 이름 |
+| 제작 도구 | VRChat Creator Companion · ALCOM | 앱 제거 목록 · 데이터 폴더 |
+| | Unity · Unity Hub | 앱 제거 목록(Unity Technologies) · Hub 의 에디터 위치 |
+
+Steam 앱은 설치 기록의 **이름까지 맞을 때만** 지웁니다. 다른 게임도 쓰는 EasyAntiCheat · Steam 자체는 건드리지 않습니다.
+**주의**: VR 실행 프로그램을 막으면 VRChat 말고 다른 VR 게임도, Unity 를 막으면 다른 Unity 작업도 쓸 수 없습니다 — 'VR · 애드온 · 도구' 화면에서 묶음 · 앱별로 끌 수 있습니다.
+
+![VR · 애드온 · 도구](docs/img/NoVRC-apps-dark.png)
 
 ## 설치
 [Releases](https://github.com/kgy9948/NoVRC/releases) 에서 `NoVRC-<버전>-Setup.exe` (설치) 또는 `-Portable.zip` (압축만 풀어 실행).
@@ -19,7 +46,9 @@ VRChat 을 막는 Windows 프로그램 — **켜면 끄고, 설치되면 지우�
 novrc status                 가드 · 실행 · 설치 상태
 novrc scan [--photos]        VRChat 이 남긴 것 모두 보기
 novrc kill                   켜져 있는 VRChat 끄기
-novrc remove [--game] [--photos] [--no-tools] [--yes]   완전 삭제 (--game: 게임 파일만)
+novrc apps                   찾을 수 있는 VR · 애드온 · 제작 도구와 상태
+novrc block <id|vr|addon|tools> on|off   앱 · 묶음 막기 켜기 · 끄기
+novrc remove [--game] [--photos] [--vr] [--no-addons] [--no-tools] [--yes]   완전 삭제 (애드온 · 제작 도구 포함, --vr: VR 프로그램도)
 novrc guard on|off           가드 켜기 · 끄기
 ```
 

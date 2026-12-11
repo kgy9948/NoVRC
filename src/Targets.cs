@@ -42,6 +42,8 @@ namespace NoVRC
         static string Env(Environment.SpecialFolder f, string testName) => Test ? System.IO.Path.Combine(TestRoot, testName) : Environment.GetFolderPath(f);
         static string Profile => Env(Environment.SpecialFolder.UserProfile, "Profile");
         public static string ProfileDir => Profile;
+        public static string LocalAppDir => LocalApp;
+        public static string AppDataDir => Test ? System.IO.Path.Combine(TestRoot, "AppData") : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         static string LocalApp => Env(Environment.SpecialFolder.LocalApplicationData, "LocalAppData");
         static string Temp => Test ? System.IO.Path.Combine(TestRoot, "Temp") : System.IO.Path.GetTempPath();
         public static string RegRoot(string hive) => Test ? @"HKCU\Software\NoVRC-selftest\" + hive : hive;
@@ -309,6 +311,7 @@ namespace NoVRC
             return RegistryKey.OpenBaseKey(h, RegistryView.Registry64);
         }
         public static bool Exists(string path) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k != null; } catch { return false; } }
+        public static int? GetInt(string path, string name) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k?.GetValue(name) is int i ? i : (int?)null; } catch { return null; } }
         public static string Get(string path, string name) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k?.GetValue(name) as string; } catch { return null; } }
         public static string[] SubKeys(string path) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k?.GetSubKeyNames() ?? new string[0]; } catch { return new string[0]; } }
         public static void DeleteTree(string path) { using (var b = Open(path, true, out var s)) b.DeleteSubKeyTree(s, false); }

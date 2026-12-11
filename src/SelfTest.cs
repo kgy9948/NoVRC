@@ -15,12 +15,14 @@ namespace NoVRC
             var root = Path.Combine(Path.GetTempPath(), "NoVRC-selftest-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Environment.SetEnvironmentVariable("NOVRC_TESTROOT", root);
             int fail = 0;
+            int me = Process.GetCurrentProcess().Id;
+            bool other = Process.GetProcessesByName("NoVRC").Any(p => p.Id != me);
             void Check(string name, bool ok) { Cli.Out((ok ? "PASS " : "FAIL ") + name); if (!ok) fail++; }
             string P(string rel) => Path.Combine(root, rel);
             void F(string rel) { var p = P(rel); Directory.CreateDirectory(Path.GetDirectoryName(p)); File.WriteAllText(p, "x"); }
             var procs = new List<Process>();
             double kills0 = Kit.GetNum("stat.kills", 0), dels0 = Kit.GetNum("stat.deletes", 0);
-            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom" }.ToDictionary(k => k, Kit.GetRaw);
+            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
             foreach (var k in keep.Keys) Kit.Set(k, null);
             try
             {
@@ -91,10 +93,15 @@ namespace NoVRC
                 var l2 = Spawn(@"Steam\steamapps\common\OtherGame\launch.exe");
                 System.Threading.Thread.Sleep(500);
                 var run = Guard.Running(false);
-                Check("실행 중 찾기: VRChat · VRChat 폴더의 launch", run.Any(x => x.Pid == v.Id) && run.Any(x => x.Pid == l1.Id) && !run.Any(x => x.Pid == l2.Id));
-                int k = Guard.KillAll(false);
-                System.Threading.Thread.Sleep(300);
-                Check("끄기: 2개 끄고 다른 게임의 launch 는 살아 있음", k >= 2 && v.HasExited && l1.HasExited && !l2.HasExited);
+                if (other) Cli.Out("SKIP 실행 중 찾기 · 끄기 — 다른 NoVRC 가드가 켜져 있어 가짜 VRChat 을 먼저 끕니다");
+                else
+                {
+                    Check("실행 중 찾기: VRChat · VRChat 폴더의 launch", run.Any(x => x.Pid == v.Id) && run.Any(x => x.Pid == l1.Id) && !run.Any(x => x.Pid == l2.Id));
+                    int k = Guard.KillAll(false);
+                    System.Threading.Thread.Sleep(300);
+                    Check("끄기: 2개 끄고 다른 게임의 launch 는 살아 있음", k >= 2 && v.HasExited && l1.HasExited && !l2.HasExited);
+                }
+                foreach (var p in new[] { v, l1 }) try { if (!p.HasExited) p.Kill(); p.WaitForExit(2000); } catch { }
 
                 // ── 가드의 설치 감시 (게임만) ──
                 var sw = Guard.Sweep();
@@ -107,10 +114,71 @@ namespace NoVRC
                 Check("완전 삭제 뒤 남은 VRChat 흔적 없음 (사진 제외)", Targets.All(false).Count == 0);
                 Check("사진은 남음 (선택 안 함)", File.Exists(P(@"Pictures\VRChat\2026-12\p.png")));
                 Check("다른 것은 남음 (다른 앱 레지스트리 · 바로 가기 · userdata\\730 · Meta 다른 게임)", Reg.Exists(R(@"HKCU\Software\Other")) && Reg.Exists(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Other")) && File.Exists(P(@"Desktop\Other.url")) && Directory.Exists(P(@"Steam\userdata\123\730")) && File.Exists(P(@"Oculus\Software\other-game\Other.exe")));
+                // ── VR · 애드온 · 제작 도구 ──
+                void Acf(string lib, string id, string name, string dir) { F(lib + @"\steamapps\appmanifest_" + id + ".acf"); File.WriteAllText(P(lib + @"\steamapps\appmanifest_" + id + ".acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"" + id + "\"\n\t\"name\"\t\t\"" + name + "\"\n\t\"installdir\"\t\t\"" + dir + "\"\n}\n"); F(lib + @"\steamapps\common\" + dir + @"\bin\x.dll"); }
+                Acf("Lib2", "250820", "SteamVR", "SteamVR");
+                Acf("Steam", "908520", "Some Other Game", "OtherSim");      // fpsVR 번호인데 이름이 다름 → 건드리면 안 됨
+                F(@"Lib2\steamapps\common\SteamVR\drivers\slimevr\driver.dll");
+                F(@"LocalAppData\openvr\openvrpaths.vrpath");
+                F(@"PF\SlimeVR Server\slimevr.jar");
+                F(@"AppData\VRCX\VRCX.sqlite3");
+                F(@"PF\Unity\Hub\Editor\2022.3.22f1\Editor\Data\x");
+                File.WriteAllText(P("un_slime.cmd"), "@rmdir /s /q \"" + P(@"PF\SlimeVR Server") + "\"\r\n");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SlimeVR"), "DisplayName", "SlimeVR Server");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SlimeVR"), "InstallLocation", P(@"PF\SlimeVR Server"));
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SlimeVR"), "UninstallString", "\"" + P("un_slime.cmd") + "\"");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SlimeVR"), "QuietUninstallString", "\"" + P("un_slime.cmd") + "\"");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Unity 2022"), "DisplayName", "Unity 2022.3.22f1");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Unity 2022"), "Publisher", "Unity Technologies ApS");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Unity 2022"), "InstallLocation", P(@"PF\Unity\Hub\Editor\2022.3.22f1"));
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FakeUnity"), "DisplayName", "Unity 2021.3 Mod Tool");
+                Reg.SetForTest(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FakeUnity"), "Publisher", "Someone Else");
+                Apps.UninstallList(true);
+                var fs = Apps.DetectAll();
+                Found Fd(string id) => fs.First(x => x.App.Id == id);
+                Check("SteamVR: 설치 기록 이름이 맞아 찾음 (폴더 · 기록 · openvr 설정)", Fd("steamvr").Installed && Fd("steamvr").Dirs.Any(d => d.EndsWith(@"common\SteamVR")) && Fd("steamvr").Files.Any(t => t.Path.EndsWith("openvr")));
+                Check("Steam 번호만 같고 이름이 다른 게임은 무시 (fpsVR 자리에 다른 게임)", !Fd("fpsvr").Any);
+                Check("SlimeVR: 제거 목록 · 설치 폴더 · SteamVR 드라이버", Fd("slimevr").Uninstallers.Count == 1 && Fd("slimevr").Dirs.Any(d => d.EndsWith("SlimeVR Server")) && Fd("slimevr").Files.Any(t => t.Path.EndsWith(@"drivers\slimevr")));
+                Check("Unity: 게시자까지 맞는 에디터만 (같은 이름의 다른 게시자 무시)", Fd("unity").Uninstallers.Count == 1 && Fd("unity").Dirs.Count == 1);
+                Check("VRCX: 데이터만 남음", !Fd("vrcx").Installed && Fd("vrcx").Any);
+                Check("없는 앱은 없음 (Meta · PICO · ALCOM)", !Fd("meta").Any && !Fd("pico").Any && !Fd("alcom").Any);
+
+                Apps.SetGroup(Group.VR, true); Apps.SetGroup(Group.Addon, true); Apps.SetGroup(Group.Tools, true); foreach (var x in Apps.All) x.On = true;
+                var m = Apps.BuildMatcher(Apps.Blocked, fs);
+                var pv = Spawn(@"Elsewhere\vrserver.exe");                       // 이름으로
+                var ps = Spawn(@"PF\SlimeVR Server\jre\bin\javaw.exe");        // 설치 폴더로
+                var pa = Spawn(@"Elsewhere\AdvancedSettings.exe");               // 흔한 이름 + 폴더 밖 → 아님
+                var pu = Spawn(@"Elsewhere\Unity.exe");                          // '!Unity' + 폴더 밖 → 아님
+                var pu2 = Spawn(@"PF\Unity\Hub\Editor\2022.3.22f1\Editor\Unity.exe");
+                System.Threading.Thread.Sleep(500);
+                var rr = Apps.Running(m);
+                Check("실행 막기 찾기: 이름(vrserver) · 설치 폴더(SlimeVR 의 javaw) · 폴더 안 Unity", rr.Any(x => x.pid == pv.Id && x.app.Id == "steamvr") && rr.Any(x => x.pid == ps.Id && x.app.Id == "slimevr") && rr.Any(x => x.pid == pu2.Id && x.app.Id == "unity"));
+                Check("흔한 이름은 폴더 밖이면 그대로 (AdvancedSettings · Unity)", !rr.Any(x => x.pid == pa.Id || x.pid == pu.Id));
+                Apps.SetGroup(Group.VR, false);
+                Check("묶음을 끄면 막지 않음 (VR 끔 → vrserver 제외)", !Apps.Running(Apps.BuildMatcher(Apps.Blocked, fs)).Any(x => x.pid == pv.Id));
+                Apps.SetGroup(Group.VR, true);
+                Apps.Get("slimevr").On = false;
+                Check("앱 하나만 끄기 (SlimeVR 끔)", !Apps.Running(Apps.BuildMatcher(Apps.Blocked, fs)).Any(x => x.pid == ps.Id));
+                Apps.Get("slimevr").On = true;
+                foreach (var (pid, _, _) in rr) Guard.Kill(pid);
+                System.Threading.Thread.Sleep(300);
+                Check("끄기: 막는 것만 꺼지고 나머지는 살아 있음", pv.HasExited && ps.HasExited && pu2.HasExited && !pa.HasExited && !pu.HasExited);
+
+                var os = Apps.Remove(Fd("slimevr"), false);
+                Check("SlimeVR 지우기: 조용한 제거 프로그램 실행 + 데이터 · 드라이버 · 제거 항목 정리", !Directory.Exists(P(@"PF\SlimeVR Server")) && !Directory.Exists(P(@"Lib2\steamapps\common\SteamVR\drivers\slimevr")) && !Reg.Exists(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SlimeVR")) && os.Failed.Count == 0);
+                var ov = Apps.Remove(Apps.Detect(Apps.Get("steamvr")), false);
+                Check("SteamVR 지우기: Steam 폴더 · 기록 · openvr", !Directory.Exists(P(@"Lib2\steamapps\common\SteamVR")) && !File.Exists(P(@"Lib2\steamapps\appmanifest_250820.acf")) && !Directory.Exists(P(@"LocalAppData\openvr")));
+                Check("다른 게임은 남음 (fpsVR 번호의 다른 게임)", Directory.Exists(P(@"Steam\steamapps\common\OtherSim")) && File.Exists(P(@"Steam\steamapps\appmanifest_908520.acf")));
+                Check("제거 명령 만들기: MSI · Inno · NSIS · Squirrel", Apps.QuietCommand(new Uninstaller { Command = "MsiExec.exe /I{12345678-1234-1234-1234-123456789ABC}" }, false)?.args == "/x {12345678-1234-1234-1234-123456789ABC} /qn /norestart"
+                    && Apps.QuietCommand(new Uninstaller { Command = "\"C:\\P\\unins000.exe\"" }, false)?.args == "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+                    && Apps.QuietCommand(new Uninstaller { Command = "C:\\Program Files\\X\\Uninstall X.exe" }, false)?.args == "/S"
+                    && Apps.QuietCommand(new Uninstaller { Command = "\"C:\\U\\Update.exe\" --uninstall" }, false)?.args == "--uninstall -s"
+                    && Apps.QuietCommand(new Uninstaller { Command = "\"C:\\X\\setup.exe\" /remove" }, false) == null);
+
                 var r2 = Targets.Remove(Targets.All(true));
                 Check("사진 포함 완전 삭제", r2.Removed == 1 && !Directory.Exists(P(@"Pictures\VRChat")));
                 var h2 = History.Read();
-                Check("다 지운 뒤에도 마지막 설치 · 실행 시각이 남음 (끈 시각이 실행으로)", h2.Install != null && Math.Abs((h2.Install.Value - instT).TotalSeconds) < 2 && h2.Run != null && h2.Run.Value > logT && h2.PlayMinutes == 125);
+                Check("다 지운 뒤에도 마지막 설치 · 실행 시각이 남음 (끈 시각이 실행으로)", h2.Install != null && Math.Abs((h2.Install.Value - instT).TotalSeconds) < 2 && h2.Run != null && (other || h2.Run.Value > logT) && h2.PlayMinutes == 125);
             }
             catch (Exception ex) { Cli.Err("ERROR " + ex); fail++; }
             finally

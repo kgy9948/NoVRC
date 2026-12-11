@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using NowKit;
 
@@ -22,6 +23,18 @@ namespace NoVRC
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--") || args.Length > 0 && (args[0] == "--help" || args[0] == "-h")) return CliMain(args);
+            // 관리자 권한으로 불리는 도우미 (설정의 '관리자 모드' · 제거 프로그램의 정리)
+            if (args.Length >= 2 && args[0] == "--admin-task")
+            {
+                if (args[1] == "on") return AdminMode.Create() ? 0 : 1;
+                Apps.RestoreServices(); return AdminMode.Delete() ? 0 : 1;
+            }
+            if (args.Length >= 1 && args[0] == "--cleanup")
+            {
+                // NoVRC 를 지울 때: 꺼 둔 서비스를 원래대로 (관리자 권한이 필요하면 한 번 묻는다)
+                if (Apps.Saved().Count > 0) { if (Kit.IsAdmin) Apps.RestoreServices(); else Kit.RelaunchElevated("--cleanup", true); }
+                return 0;
+            }
             if (!Kit.SingleInstance()) return 0;
             StartHidden = args.Contains("--tray");
             if (!Kit.GetBool("firstRun.done", false)) { Kit.Set("firstRun.done", true); MainForm.AutoRun = true; }
@@ -43,7 +56,9 @@ namespace NoVRC
                 {
                     case "status":
                     {
-                        Cli.Out(I18n.F("가드: {0} · 설치되면 지우기: {1} · 제작 도구도 막기: {2}", Guard.On ? I18n.T("켜짐") : I18n.T("꺼짐"), Guard.AutoDelete ? I18n.T("켜짐") : I18n.T("꺼짐"), Guard.BlockTools ? I18n.T("켜짐") : I18n.T("꺼짐")));
+                        string OnOff(bool b) => b ? I18n.T("켜짐") : I18n.T("꺼짐");
+                        Cli.Out(I18n.F("가드: {0} · 설치되면 지우기: {1} · 관리자 모드: {2}", OnOff(Guard.On), OnOff(Guard.AutoDelete), OnOff(AdminMode.On)));
+                        foreach (Group gr in Enum.GetValues(typeof(Group))) Cli.Out(I18n.F("  {0}: {1}", Apps.GroupName(gr), OnOff(Apps.GroupOn(gr))));
                         var run = Guard.Running(true);
                         Cli.Out(run.Count == 0 ? I18n.T("실행 중인 VRChat: 없음") : I18n.T("실행 중인 VRChat: ") + string.Join(", ", run.Select(p => p.Name + " (" + p.Pid + ")")));
                         var g = Targets.Game();
@@ -72,15 +87,47 @@ namespace NoVRC
                     {
                         bool gameOnly = argv.Contains("--game");
                         var list = gameOnly ? Targets.Game() : Targets.All(photos, !noTools);
-                        if (list.Count == 0) { Cli.Out("VRChat 흔적이 없습니다"); return 0; }
+                        var groups = new List<Group>();
+                        if (!gameOnly) { if (argv.Contains("--vr")) groups.Add(Group.VR); if (!argv.Contains("--no-addons")) groups.Add(Group.Addon); if (!noTools) groups.Add(Group.Tools); }
+                        var apps = groups.Count == 0 ? new List<Found>() : Apps.DetectAll(true).Where(f => groups.Contains(f.App.Group) && f.Any).ToList();
+                        if (list.Count == 0 && apps.Count == 0) { Cli.Out("VRChat 흔적이 없습니다"); return 0; }
                         foreach (var t in list) Cli.Out($"  [{Targets.KindName(t.Kind)}] {t.Path}");
-                        if (!yes && !Cli.Confirm(I18n.F("위 {0}곳을 지웁니다. 되돌릴 수 없습니다. 계속할까요?", list.Count))) return 1;
-                        Guard.KillAll(!noTools);
+                        foreach (var f in apps) Cli.Out($"  [{Apps.GroupName(f.App.Group)}] {f.App.Name} — {Apps.Status(f)}");
+                        if (!yes && !Cli.Confirm(I18n.F("위 {0}곳을 지웁니다. 되돌릴 수 없습니다. 계속할까요?", list.Count + apps.Count))) return 1;
+                        Guard.Refresh(); Guard.KillAll(true);
                         var r = Targets.Remove(list);
-                        Cli.Out(I18n.F("지웠습니다: {0}곳 · {1}", r.Removed, Fs.Size(r.Bytes)));
-                        foreach (var f in r.Failed) Cli.Err("  ✗ " + f);
-                        if (r.NeedAdmin) Cli.Err("남은 항목은 관리자 터미널에서 다시 실행하세요");
-                        return r.Failed.Count == 0 ? 0 : 1;
+                        int done = r.Removed; var failed = new List<string>(r.Failed); bool needAdmin = r.NeedAdmin;
+                        foreach (var f in apps) { var o = Apps.Remove(f, true); done += o.Done; failed.AddRange(o.Failed); needAdmin |= o.NeedAdmin; r.Bytes += o.Bytes; }
+                        Cli.Out(I18n.F("지웠습니다: {0}곳 · {1}", done, Fs.Size(r.Bytes)));
+                        foreach (var f in failed) Cli.Err("  ✗ " + f);
+                        if (needAdmin) Cli.Err("남은 항목은 관리자 터미널에서 다시 실행하세요");
+                        return failed.Count == 0 ? 0 : 1;
+                    }
+                    case "apps":
+                    {
+                        Guard.Refresh(true);
+                        var run = Guard.Running(true);
+                        foreach (Group gr in Enum.GetValues(typeof(Group)))
+                        {
+                            Cli.Out("── " + Apps.GroupName(gr) + (Apps.GroupOn(gr) ? "" : "  (" + I18n.T("막지 않음") + ")"));
+                            foreach (var f in Guard.Found.Where(x => x.App.Group == gr))
+                            {
+                                bool r = run.Any(p => p.App == f.App);
+                                Cli.Out($"  {(f.App.On ? "■" : "□")} {f.App.Id,-13} {f.App.Name,-30} {Apps.Status(f)}{(r ? " · " + I18n.T("실행 중") : "")}");
+                            }
+                        }
+                        Cli.Out(I18n.T("■ = 막는 중 · 바꾸기: novrc block <id|vr|addon|tools> on|off"));
+                        return 0;
+                    }
+                    case "block":
+                    {
+                        if (a.Count < 2 || a[1] != "on" && a[1] != "off") { Cli.Err("novrc block <id|vr|addon|tools> on|off"); return 2; }
+                        bool on = a[1] == "on";
+                        var g = a[0].ToLowerInvariant() == "vr" ? Group.VR : a[0].ToLowerInvariant() == "addon" ? Group.Addon : a[0].ToLowerInvariant() == "tools" ? (Group?)Group.Tools : null;
+                        if (g != null) { Apps.SetGroup(g.Value, on); Cli.Out(Apps.GroupName(g.Value) + ": " + (on ? I18n.T("막음") : I18n.T("막지 않음"))); return 0; }
+                        var app = Apps.Get(a[0]);
+                        if (app == null) { Cli.Err(I18n.T("모르는 이름입니다 — novrc apps 로 목록 보기")); return 2; }
+                        app.On = on; Cli.Out(app.Name + ": " + (on ? I18n.T("막음") : I18n.T("막지 않음"))); return 0;
                     }
                     case "guard":
                         if (a.Count == 0 || a[0] != "on" && a[0] != "off") { Cli.Err("novrc guard on|off"); return 2; }
@@ -91,7 +138,9 @@ namespace NoVRC
                         Cli.Out("  novrc status                  " + I18n.T("가드 · 실행 · 설치 상태"));
                         Cli.Out("  novrc scan [--photos]         " + I18n.T("VRChat 이 남긴 것 모두 보기"));
                         Cli.Out("  novrc kill                    " + I18n.T("켜져 있는 VRChat 끄기"));
-                        Cli.Out("  novrc remove [--game] [--photos] [--no-tools] [--yes]  " + I18n.T("VRChat 완전 삭제 (--game: 게임 파일만)"));
+                        Cli.Out("  novrc apps                    " + I18n.T("찾을 수 있는 VR · 애드온 · 제작 도구와 상태"));
+                        Cli.Out("  novrc block <id|vr|addon|tools> on|off  " + I18n.T("앱 · 묶음 막기 켜기 · 끄기"));
+                        Cli.Out("  novrc remove [--game] [--photos] [--vr] [--no-addons] [--no-tools] [--yes]  " + I18n.T("완전 삭제 (애드온 · 제작 도구 포함, --vr: VR 프로그램도)"));
                         Cli.Out("  novrc guard on|off            " + I18n.T("가드 켜기 · 끄기 (NoVRC 를 다시 켜면 적용)"));
                         return cmd == "help" ? 0 : 2;
                 }

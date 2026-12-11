@@ -1,5 +1,16 @@
 # 변경 기록
 
+## 1.1.0 (2026-12-11)
+- VR 실행 프로그램 막기 · 지우기: SteamVR · Meta Horizon Link(Oculus) · VIVE Hub · PICO Connect · Virtual Desktop Streamer · ALVR
+- VRChat 애드온 막기 · 지우기: VRCFaceTracking · SlimeVR · VRCX · VRCOSC · OyasumiVR · XSOverlay · OVR Toolkit · OVR Advanced Settings · fpsVR · Desktop+ · MagicChatbox · VRCVideoCacher
+- 제작 도구 막기 · 지우기: VRChat Creator Companion · ALCOM · Unity(Hub · 에디터)
+- 'VR · 애드온 · 도구' 화면: 찾을 수 있는 프로그램 전체 목록과 상태(설치됨 · 데이터만 남음 · 실행 중 · 서비스), 묶음 · 앱별 막기, 하나씩 지우기
+- 실행 막기: 실행 파일 이름 + 그 앱의 설치 폴더에서 실행된 프로세스 (흔한 이름은 폴더 안일 때만)
+- 지우기: Steam 앱은 폴더 · 설치 기록(이름까지 맞을 때만), 일반 프로그램은 공식 제거 프로그램을 조용히(MSI · Inno · NSIS · Squirrel), Store 앱은 Windows 앱 제거
+- 관리자 모드(선택): 로그인할 때 작업 스케줄러로 관리자 권한 시작 → 서비스로 도는 Meta · Virtual Desktop 등을 멈추고 '사용 안 함'으로 (막기를 풀거나 NoVRC 를 지우면 원래대로)
+- 완전 삭제에 애드온 · 제작 도구(기본 켬) · VR 프로그램(선택) 추가
+- 명령줄: novrc apps · novrc block <이름|vr|addon|tools> on|off · novrc remove --vr
+
 ## 1.0.0 (2026-12-11)
 - 처음 공개
 - 가드: VRChat 이 켜지면 1초 안에 끔 (VRChat.exe · VRChat 폴더 안의 launch · start_protected_game)

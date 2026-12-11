@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using NowKit;
@@ -19,6 +20,7 @@ namespace NoVRC
         {
             Current = this;
             AddPage("home", "상태", "", BuildHome);
+            AddPage("apps", "VR · 애드온 · 도구", "", BuildApps);
             AddPage("remove", "완전 삭제", "", BuildRemove);
             AddSettingsPage();
             ExtraSettings = BuildExtraSettings;
@@ -90,9 +92,12 @@ namespace NoVRC
             var del = new TCheck("VRChat 이 설치되면 바로 지우기") { Checked = _demo || Guard.AutoDelete };
             del.CheckedChanged += (s, e) => { if (!_demo) Guard.AutoDelete = del.Checked; };
             Row(g, "설치 감시", del);
-            var tools = new TCheck("VRChat Creator Companion(제작 도구)도 막기") { Checked = !_demo && Guard.BlockTools };
-            tools.CheckedChanged += (s, e) => { if (!_demo) Guard.BlockTools = tools.Checked; };
-            Row(g, "제작 도구", tools);
+            var gall = Enum.GetValues(typeof(Group)).Cast<Group>().ToList();
+            var gs = new[] { I18n.F("VR · 애드온 · 제작 도구 — {0}/{1} 묶음 막는 중", gall.Count(x => _demo || Apps.GroupOn(x)), gall.Count) };
+            var ga = Btn("고르기"); ga.Click += (s, e) => ShowPage("apps");
+            Row(g, "함께 막기", L.Row(L.Text(gs[0]), ga));
+            if (!_demo && !Kit.IsAdmin && Guard.NeedAdmin.Count > 0)
+                Full(g, Sub(I18n.F("⚠ {0} 은(는) 서비스로 돌아 관리자 권한 없이는 완전히 막을 수 없습니다 — 설정에서 '관리자 모드'를 켜세요.", string.Join(", ", Guard.NeedAdmin))));
             f.Controls.Add(g);
 
             var st = new TCard("지금 상태");
@@ -127,8 +132,11 @@ namespace NoVRC
             Header(f, "VRChat 완전 삭제", "게임 · 캐시 · 로그 · 설정 · vrchat:// 연결 · 바로 가기 · 제작 도구까지 지웁니다. 다른 게임도 쓰는 EasyAntiCheat · Steam · SteamVR 은 건드리지 않습니다.");
             var opt = new TCard("무엇을 지울까요");
             var photos = new TCheck("VRChat 에서 찍은 사진도 지우기 (사진\\VRChat)") { Checked = false };
-            var tools = new TCheck("VRChat Creator Companion(제작 도구)도 지우기") { Checked = true };
-            Full(opt, photos); Full(opt, tools);
+            var tools = new TCheck("제작 도구도 지우기 (VRChat Creator Companion · ALCOM · Unity)") { Checked = true };
+            var addons = new TCheck("VRChat 애드온도 지우기 (VRCFaceTracking · SlimeVR · VRCX …)") { Checked = true };
+            var vr = new TCheck("VR 실행 프로그램도 지우기 (SteamVR · Meta · VIVE · PICO · Virtual Desktop …)") { Checked = false };
+            Full(opt, photos); Full(opt, addons); Full(opt, tools); Full(opt, vr);
+            Full(opt, Sub("애드온 · 제작 도구 · VR 프로그램은 'VR · 애드온 · 도구' 화면에서 하나씩 지울 수도 있습니다. 모든 사용자용으로 설치된 프로그램은 지울 때 관리자 권한을 묻습니다."));
             f.Controls.Add(opt);
 
             var c = new TCard("찾은 것");
@@ -152,19 +160,23 @@ namespace NoVRC
             {
                 if (_demo) return;
                 var sel = Targets.All(photos.Checked, tools.Checked);
-                if (sel.Count == 0) { Dialogs.Info(this, "VRChat 흔적이 없습니다."); return; }
-                if (!Dialogs.Confirm(this, I18n.F("{0}곳을 지웁니다{1}. 되돌릴 수 없습니다.", sel.Count, photos.Checked ? I18n.T(" (사진 포함)") : ""), "완전 삭제", "취소", true)) return;
+                var groups = new List<Group>(); if (addons.Checked) groups.Add(Group.Addon); if (tools.Checked) groups.Add(Group.Tools); if (vr.Checked) groups.Add(Group.VR);
+                var apps = Apps.DetectAll(true).Where(x => groups.Contains(x.App.Group) && x.Any).ToList();
+                if (sel.Count == 0 && apps.Count == 0) { Dialogs.Info(this, "VRChat 흔적이 없습니다."); return; }
+                var what = apps.Count == 0 ? "" : "\n\n" + I18n.T("함께 지울 프로그램: ") + string.Join(", ", apps.Select(x => x.App.Name));
+                if (!Dialogs.Confirm(this, I18n.F("{0}곳을 지웁니다{1}. 되돌릴 수 없습니다.", sel.Count + apps.Count, photos.Checked ? I18n.T(" (사진 포함)") : "") + what, "완전 삭제", "취소", true)) return;
                 Cursor = Cursors.WaitCursor;
-                Guard.KillAll(true);
+                Guard.Refresh(); Guard.KillAll(true);
                 System.Threading.Thread.Sleep(800);
                 var r = Targets.Remove(sel);
+                foreach (var x in apps) { var o = Apps.Remove(x, true); r.Removed += o.Done; r.Bytes += o.Bytes; r.Failed.AddRange(o.Failed); r.NeedAdmin |= o.NeedAdmin; }
                 Cursor = Cursors.Default;
                 var msg = I18n.F("지웠습니다: {0}곳 · {1}", r.Removed, Fs.Size(r.Bytes));
                 if (r.Failed.Count > 0) msg += "\n\n" + I18n.T("지우지 못한 곳:") + "\n" + string.Join("\n", r.Failed.Take(12));
                 if (r.NeedAdmin && !Kit.IsAdmin)
                 {
                     if (Dialogs.Confirm(this, msg + "\n\n" + I18n.T("남은 것은 관리자 권한이 필요합니다. 관리자 권한으로 남은 것을 지울까요?"), "관리자로 지우기", "닫기"))
-                        Kit.RelaunchElevated("remove --yes" + (photos.Checked ? " --photos" : "") + (tools.Checked ? "" : " --no-tools"), true);
+                        Kit.RelaunchElevated("remove --yes" + (photos.Checked ? " --photos" : "") + (tools.Checked ? "" : " --no-tools") + (addons.Checked ? "" : " --no-addons") + (vr.Checked ? " --vr" : ""), true);
                 }
                 else Dialogs.Info(this, msg);
                 RefreshPage();
@@ -182,10 +194,82 @@ namespace NoVRC
             var auto = new TCheck("Windows 에 로그인하면 알림 영역에서 시작 (권장)") { Checked = _demo || AutoRun };
             auto.CheckedChanged += (s, e) => { if (!_demo) AutoRun = auto.Checked; };
             Full(c, auto);
+            bool adm = !_demo && AdminMode.On;
+            var am = new TCheck("관리자 모드 — 로그인할 때 관리자 권한으로 시작 (서비스로 도는 VR 프로그램까지 막기)") { Checked = adm };
+            am.CheckedChanged += (s, e) =>
+            {
+                if (_demo || am.Checked == AdminMode.On) return;
+                if (am.Checked)
+                {
+                    if (!Kit.RelaunchElevated("--admin-task on", true) || !AdminMode.On) { Dialogs.Error(this, "관리자 모드를 켜지 못했습니다 (권한을 허용하지 않음)"); am.Checked = false; return; }
+                    AutoRun = false;
+                    if (!Kit.IsAdmin && Dialogs.Confirm(this, "관리자 모드를 켰습니다. 지금 관리자 권한으로 다시 시작할까요?", "다시 시작", "다음 로그인 때"))
+                    { AdminMode.StartSoon(); _exit = true; _tray.Visible = false; Application.Exit(); }
+                }
+                else
+                {
+                    if (!Kit.RelaunchElevated("--admin-task off", true) || AdminMode.On) { Dialogs.Error(this, "관리자 모드를 끄지 못했습니다 (권한을 허용하지 않음)"); am.Checked = true; return; }
+                    AutoRun = true;
+                    Dialogs.Info(this, "관리자 모드를 껐습니다. NoVRC 가 멈춰 둔 서비스는 원래대로 되돌렸고, 다음 로그인부터 일반 권한으로 시작합니다.");
+                }
+            };
+            Full(c, am);
+            Full(c, Sub(Kit.IsAdmin ? "지금 관리자 권한으로 실행 중입니다." : "Meta Horizon Link · Virtual Desktop 처럼 서비스로 도는 프로그램은 관리자 권한이 있어야 멈출 수 있습니다. 서비스 · 드라이버를 설치하지 않고 작업 스케줄러만 씁니다."));
             var n = new TCheck("VRChat 을 끄거나 지우면 알림 띄우기") { Checked = _demo || Guard.Notify };
             n.CheckedChanged += (s, e) => { if (!_demo) Guard.Notify = n.Checked; };
             Full(c, n);
             f.Controls.Add(c);
+        }
+
+        // ── VR · 애드온 · 도구 ──
+        void BuildApps(FlowLayoutPanel f)
+        {
+            Header(f, "VR · 애드온 · 도구", "NoVRC 가 찾을 수 있는 프로그램입니다. 막기를 켠 프로그램은 켜지면 끄고, '설치되면 지우기'가 켜져 있으면 설치되었을 때 지웁니다.");
+            List<Found> found;
+            if (_demo) found = Apps.All.Select(a => new Found { App = a }).ToList();
+            else { Guard.Refresh(); found = Guard.Found; }
+            var running = _demo ? new List<Guard.Proc>() : Guard.Running(true);
+            if (_demo) foreach (var x in found.Where(x => x.App.Id == "steamvr" || x.App.Id == "vrcft" || x.App.Id == "vcc" || x.App.Id == "unity")) x.Dirs.Add(@"C:\Program Files\" + x.App.Name);
+            if (!_demo && !Kit.IsAdmin && found.Any(x => x.Services.Count > 0 && Apps.Blocked.Contains(x.App)))
+                Banner("서비스로 도는 프로그램이 있습니다. 완전히 막으려면 설정에서 '관리자 모드'를 켜세요.", ("설정 열기", () => ShowPage("settings"), true), ("닫기", () => Banner(null), false));
+
+            foreach (Group g in Enum.GetValues(typeof(Group)))
+            {
+                var c = new TCard(Apps.GroupName(g), g == Group.VR ? I18n.T("막으면 VRChat 말고 다른 VR 게임 · 앱도 쓰지 못합니다.") : g == Group.Tools ? I18n.T("막으면 VRChat 말고 다른 Unity 작업도 막힙니다.") : I18n.T("VRChat 과 함께 쓰는 도구입니다."));
+                bool gon = _demo || Apps.GroupOn(g);
+                var gc = new TCheck("이 묶음 막기") { Checked = gon };
+                var gg = g;
+                gc.CheckedChanged += (s, e) => { if (_demo) return; Apps.SetGroup(gg, gc.Checked); Guard.Refresh(); RefreshPage(); };
+                Row(c, "묶음", gc);
+                foreach (var x in found.Where(x => x.App.Group == g))
+                {
+                    var a = x.App;
+                    bool run = running.Any(p => p.App == a);
+                    var chk = new TCheck("막기") { Checked = _demo || a.On, Enabled = gon };
+                    chk.CheckedChanged += (s, e) => { if (_demo) return; a.On = chk.Checked; Guard.Refresh(); };
+                    var st = L.Text(Apps.Status(x) + (run ? " · " + I18n.T("실행 중") : "") + (a.NoteKo.Length > 0 ? "  — " + I18n.T(a.NoteKo) : ""), true);
+                    var del = Btn("지우기", BtnKind.Danger); del.Enabled = x.Any;
+                    var xx = x;
+                    del.Click += async (s, e) =>
+                    {
+                        if (_demo) return;
+                        if (!Dialogs.Confirm(this, I18n.F("{0} 을(를) 지웁니다 — 제거 프로그램 · 설치 폴더 · 설정까지. 되돌릴 수 없습니다.", a.Name), "지우기", "취소", true)) return;
+                        del.Enabled = false; Cursor = Cursors.WaitCursor;
+                        var full = await Task.Run(() => Apps.Detect(a, true));
+                        var o = await Task.Run(() => Apps.Remove(full, true));
+                        Cursor = Cursors.Default;
+                        var msg = I18n.F("{0}: 지운 것 {1}개 · {2}", a.Name, o.Done, Fs.Size(o.Bytes));
+                        if (o.Failed.Count > 0) msg += "\n\n" + I18n.T("남은 것:") + "\n" + string.Join("\n", o.Failed.Take(10));
+                        Dialogs.Info(this, msg);
+                        RefreshPage();
+                    };
+                    Row(c, a.Name, L.Row(chk, del, st));
+                }
+                f.Controls.Add(c);
+            }
+            var tip = new TCard("명령줄");
+            Full(tip, Sub("novrc apps · novrc block <이름|vr|addon|tools> on|off · novrc remove --vr"));
+            f.Controls.Add(tip);
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
