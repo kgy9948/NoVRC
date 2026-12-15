@@ -2,6 +2,8 @@
 
 VRChat 을 막는 Windows 프로그램 — **켜면 끄고, 설치되면 지우고, 완전히 삭제합니다.**
 
+🌐 사이트: https://kgy9948.github.io/NoVRC/
+
 ![NoVRC](docs/img/NoVRC-home-dark.png)
 
 - **가드** — VRChat 이 켜지면 1초 안에 끕니다. 알림 영역에서 조용히 동작하고, Windows 에 로그인하면 자동으로 시작합니다.
