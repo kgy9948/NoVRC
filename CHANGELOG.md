@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 1.1.1 — 2026-12-16
+- 고침: 창을 열거나 페이지를 바꿀 때 잠깐 검은 화면 · 반쯤 그린 회색 칸으로 깨져 보이던 문제 (다 그린 뒤 한 번에 보이도록)
+
 ## 1.1.0 (2026-12-11)
 - VR 실행 프로그램 막기 · 지우기: SteamVR · Meta Horizon Link(Oculus) · VIVE Hub · PICO Connect · Virtual Desktop Streamer · ALVR
 - VRChat 애드온 막기 · 지우기: VRCFaceTracking · SlimeVR · VRCX · VRCOSC · OyasumiVR · XSOverlay · OVR Toolkit · OVR Advanced Settings · fpsVR · Desktop+ · MagicChatbox · VRCVideoCacher
