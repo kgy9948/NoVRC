@@ -327,6 +327,7 @@ namespace NoVRC
             Full(c, quit);
             f.Controls.Add(c);
             BuildProtectSettings(f);
+            LabsRevertCard(f);
         }
 
         // ── VR · 애드온 · 도구 ──
@@ -578,6 +579,69 @@ namespace NoVRC
             Full(c, L.Row(L.Text("하루에", true), cb, L.Text(alw ? I18n.F("오늘 남은 시간 {0}분", Labs.LeftSeconds / 60) : "", true)));
             Full(c, Sub("VRChat 을 하루 정한 시간까지만 허용하고, 다 쓰면 끕니다 (5분 남으면 알림). 켜 둔 동안에는 VRChat 설치본을 지우지 않습니다. VR · 애드온 · 도구 막기는 그대로입니다."));
             f.Controls.Add(c);
+
+            // ── 시스템 차단 (Windows 설정을 바꿈) ──
+            var sc = new TCard("🧪 시스템 차단 — Windows 설정을 바꿈");
+            Full(sc, L.Text("Windows 의 hosts 파일 · 방화벽 · 레지스트리를 바꿔 막기를 더 세게 합니다. 켤 때 경고를 보여 주고 관리자 권한을 묻습니다. 바꾸기 전 값을 저장해 두었다가, 끄면 정확히 원래대로 되돌립니다. 켜 두면 잠시 허용 · 하루 허용 시간에도 막힙니다."));
+            foreach (var id in SysLabs.Ids)
+            {
+                string iid = id;
+                Full(sc, LabCheck(SysLabs.Name(id), !_demo && SysLabs.IsOn(id), v => SysToggle(iid, v)));
+                Full(sc, Sub(SysLabs.Desc(id)));
+            }
+            f.Controls.Add(sc);
+            LabsRevertCard(f);
+        }
+
+        /// <summary>설정 · 실험실 화면의 '실험실 › 모두 되돌리기'</summary>
+        void LabsRevertCard(FlowLayoutPanel f)
+        {
+            var c = new TCard("실험실 › 모두 되돌리기");
+            bool any = !_demo && SysLabs.AnyOn;
+            Full(c, Sub(any ? I18n.F("실험실이 바꾼 Windows 설정이 있습니다: {0}", string.Join(", ", SysLabs.Ids.Where(SysLabs.IsOn).Select(x => I18n.T(SysLabs.Name(x))))) : "실험실이 바꾼 Windows 설정이 없습니다."));
+            Full(c, Sub("hosts 파일 · 방화벽 규칙 · 레지스트리를 저장해 둔 원래 값으로 되돌리고 실험 기능을 모두 끕니다 (잠금 기간은 끝날 때까지 그대로). NoVRC 를 제거할 때도 저절로 되돌립니다."));
+            var b = Btn("모두 되돌리기", BtnKind.Danger);
+            b.Click += (s, e) => RevertAllLabs();
+            Full(c, b);
+            f.Controls.Add(c);
+        }
+
+        void RevertAllLabs()
+        {
+            if (_demo) return;
+            if (!Dialogs.Confirm(this, "실험실이 바꾼 Windows 설정(hosts 파일 · 방화벽 규칙 · IFEO 레지스트리)을 모두 원래 값으로 되돌리고, 실험 기능을 모두 끕니다. 시스템 설정이 바뀌어 있으면 관리자 권한을 묻습니다.", "모두 되돌리기", "취소", true)) return;
+            if (!Protect.Allow(this, "실험실 모두 되돌리기")) return;
+            Labs.Watchdog = false; Labs.WebClose = false; Labs.Allowance = false;
+            if (SysLabs.AnyOn)
+            {
+                if (Kit.IsAdmin) SysLabs.RevertAll();
+                else if (!Kit.RelaunchElevated("--lab-sys revert", true)) { Dialogs.Error(this, "관리자 권한을 허용하지 않아 시스템 설정은 되돌리지 못했습니다."); RefreshPage(); return; }
+            }
+            foreach (var id in SysLabs.Ids) if (!SysLabs.IsOn(id)) Kit.Set("lab." + id, false);
+            Activity.Add("lab", "실험실 › 모두 되돌리기");
+            if (SysLabs.AnyOn) Dialogs.Error(this, "일부를 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요.");
+            else Dialogs.Info(this, "모두 원래대로 되돌렸습니다.");
+            RefreshPage();
+        }
+
+        bool SysToggle(string id, bool on)
+        {
+            if (on)
+            {
+                if (Dialogs.Custom(this, "⚠ Windows 설정을 바꿉니다", SysLabs.Warning(id), new[] { "이해했고 켭니다", "취소" }, b => { }, 640) != 0) return false;
+                if (id == "ifeo")
+                {
+                    var t = Dialogs.Input(this, "위험이 큰 기능입니다. 확인하려면 '실행 막기' 를 그대로 입력하세요.", "", "한 번 더 확인");
+                    if (t == null) return false;
+                    if (t.Trim() != "실행 막기" && !t.Trim().Equals(I18n.T("실행 막기"), StringComparison.OrdinalIgnoreCase)) { Dialogs.Error(this, "입력한 문구가 달라 켜지 않았습니다."); return false; }
+                }
+            }
+            else if (!Protect.Allow(this, "시스템 차단 끄기")) return false;
+            if (Kit.IsAdmin) SysLabs.Set(id, on);
+            else if (!Kit.RelaunchElevated("--lab-sys " + id + (on ? " on" : " off"), true)) { Dialogs.Error(this, "관리자 권한을 허용하지 않았습니다."); return false; }
+            if (SysLabs.IsOn(id) != on) { Dialogs.Error(this, on ? "켜지 못했습니다. NoVRC 기록 파일(log)을 확인하세요." : "원래대로 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요."); return false; }
+            Kit.Set("lab." + id, on);
+            return true;
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";

@@ -22,7 +22,7 @@ namespace NoVRC
         /// <summary>자체 시험 중에는 남기지 않음</summary>
         public static bool Off;
 
-        /// <summary>kind: kill · delete · service · web · pause · resume · guard · pin · lock · allowance</summary>
+        /// <summary>kind: kill · delete · service · web · pause · resume · guard · pin · lock · allowance · lab</summary>
         public static void Add(string kind, string text)
         {
             if (Off) return;
@@ -82,6 +82,7 @@ namespace NoVRC
                 case "pin": return I18n.T("비밀번호");
                 case "lock": return I18n.T("잠금 기간");
                 case "allowance": return I18n.T("허용 시간");
+                case "lab": return I18n.T("실험실");
                 default: return k;
             }
         }

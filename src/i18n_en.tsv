@@ -336,3 +336,55 @@ NoVRC 끝내기	Quit NoVRC
 NoVRC 창을 열었습니다	Opened the NoVRC window
 NoVRC 가 켜져 있지 않습니다	NoVRC is not running
 조용한 모드 (알림 영역 아이콘 · 알림 없음) · 숨긴 창 열기	Quiet mode (no notification-area icon or notices) · open the hidden window
+🧪 hosts 파일로 VRChat 사이트 · 서버 막기	🧪 Block VRChat sites and servers with the hosts file
+🧪 방화벽으로 VRChat 인터넷 막기	🧪 Block VRChat's internet with the firewall
+🧪 VRChat.exe 실행 자체를 막기 (IFEO)	🧪 Stop VRChat.exe from launching at all (IFEO)
+vrchat.com · api.vrchat.cloud 등 VRChat 도메인을 hosts 파일에서 0.0.0.0 으로 보내, 이 PC 의 브라우저 · 앱이 VRChat 사이트와 서버에 닿지 못하게 합니다.	Points VRChat domains such as vrchat.com and api.vrchat.cloud to 0.0.0.0 in the hosts file so browsers and apps on this PC can't reach VRChat's sites and servers.
+Steam · Meta 라이브러리의 VRChat 프로그램만 나가는 연결을 Windows 방화벽 규칙으로 막습니다. 방화벽 자체는 켜거나 끄지 않습니다.	Blocks outbound connections of the VRChat programs in your Steam and Meta libraries only, with Windows Firewall rules. The firewall itself is never turned on or off.
+Windows 가 VRChat.exe 를 시작하려 하면 NoVRC 가 대신 불려, VRChat 이 아예 켜지지 않습니다 (가드가 끄기까지의 1초도 없음).	When Windows tries to start VRChat.exe, NoVRC is run instead so VRChat never starts (not even the 1 second before the guard closes it).
+hosts 파일에 쓰지 못했습니다	Could not write the hosts file
+hosts 파일에서 NoVRC 줄을 빼지 못했습니다	Could not remove the NoVRC lines from the hosts file
+방화벽 규칙을 만들지 못했습니다	Could not create the firewall rules
+방화벽 규칙 {0}개를 지우지 못했습니다	Could not delete {0} firewall rule(s)
+레지스트리에 쓰지 못했습니다	Could not write to the registry
+레지스트리를 원래대로 되돌리지 못했습니다	Could not restore the registry
+실험실 › {0} 켬	Labs › turned on {0}
+실험실 › {0} 끄고 원래대로 되돌림	Labs › turned off {0} and restored the original
+VRChat 실행을 시작 전에 막았습니다 ({0})	Stopped VRChat before it started ({0})
+실험실 › 모두 되돌리기	Labs › Revert all
+바꾸는 것: {0} 파일 끝에 VRChat 도메인 {1}개를 0.0.0.0 · :: 로 보내는 줄을 덧붙입니다 (vrchat.com · api.vrchat.cloud 등, '# >>> NoVRC Labs' 표시 줄 사이). 바꾸기 전 파일은 {2} 에 복사해 둡니다.	What changes: lines sending {1} VRChat domains to 0.0.0.0 and :: are appended to the end of {0} (vrchat.com, api.vrchat.cloud and more, between '# >>> NoVRC Labs' marker lines). A copy of the file as it was is saved in {2}.
+생길 수 있는 문제: 이 PC 의 모든 브라우저 · 앱에서 VRChat 사이트가 열리지 않습니다. 잠시 허용 · 하루 허용 시간에도 막힙니다. 보안 프로그램이 'hosts 파일이 바뀌었다'고 알릴 수 있습니다. 브라우저의 보안 DNS(DoH) · VPN 을 쓰면 hosts 를 건너뛸 수 있습니다.	Possible problems: VRChat sites won't open in any browser or app on this PC, even during a pause or daily allowance. Security software may warn that the hosts file changed. A browser's secure DNS (DoH) or a VPN can bypass the hosts file.
+되돌리는 법: 이 스위치를 끄거나 설정 › 실험실 › 모두 되돌리기 (NoVRC 를 제거할 때도 저절로). 덧붙인 줄만 정확히 빼서 원래 파일 그대로 돌아갑니다.	How to undo: turn this switch off or use Settings › Labs › Revert all (also done automatically when NoVRC is uninstalled). Only the appended lines are removed, so the file returns exactly as it was.
+바꾸는 것: Windows 방화벽에 나가는 연결 차단 규칙을 {0}개 추가합니다 (이름 '{1} (번호)', 그룹 NoVRC). 대상은 Steam · Meta 라이브러리의 VRChat 폴더 안 VRChat.exe · start_protected_game.exe 뿐입니다. 방화벽을 켜거나 끄거나 다른 규칙을 바꾸지 않습니다.	What changes: {0} outbound block rule(s) are added to Windows Firewall (named '{1} (number)', group NoVRC). They only cover VRChat.exe and start_protected_game.exe inside the VRChat folder of your Steam and Meta libraries. The firewall is not turned on or off and no other rule is changed.
+생길 수 있는 문제: 그 자리의 VRChat 은 인터넷에 붙지 못합니다 (잠시 허용 · 하루 허용 시간에도). 다른 폴더에 설치한 VRChat 은 막지 못하고, 방화벽이 꺼져 있으면 효과가 없습니다. 회사 · 학교 PC 는 정책 때문에 규칙이 무시될 수 있습니다.	Possible problems: VRChat in those places can't connect to the internet (even during a pause or daily allowance). VRChat installed in other folders is not covered, and nothing happens if the firewall is off. On work or school PCs, policy may ignore the rules.
+되돌리는 법: 이 스위치를 끄거나 설정 › 실험실 › 모두 되돌리기 (NoVRC 를 제거할 때도 저절로). NoVRC 가 만든 이름의 규칙만 지웁니다.	How to undo: turn this switch off or use Settings › Labs › Revert all (also done automatically when NoVRC is uninstalled). Only rules with the names NoVRC created are deleted.
+바꾸는 것: 레지스트리 HKLM\\{0} 의 Debugger 값을 {1} 로 정합니다 (64비트 · 32비트 양쪽). 그러면 Windows 가 VRChat.exe 대신 NoVRC 를 불러, VRChat 이 시작 전에 막힙니다. 원래 값(없으면 없음)은 {2} 에 저장합니다.	What changes: the Debugger value of HKLM\\{0} is set to {1} (both 64-bit and 32-bit views). Windows then runs NoVRC instead of VRChat.exe, so VRChat is stopped before it starts. The original value (or that there was none) is saved in {2}.
+생길 수 있는 문제: 이름이 VRChat.exe 인 프로그램은 모두 실행되지 않습니다 (잠시 허용 · 하루 허용 시간에도). 보안 프로그램이 이 값을 의심스럽다고 알리거나 지울 수 있습니다. NoVRC 를 다른 폴더로 옮기면 VRChat.exe 를 실행할 때 '파일을 찾을 수 없음' 오류가 납니다 — 되돌리기 전에 옮기지 마세요.	Possible problems: any program named VRChat.exe won't run (even during a pause or daily allowance). Security software may flag or remove this value. If you move NoVRC to another folder, running VRChat.exe gives a 'file not found' error — don't move it before reverting.
+되돌리는 법: 이 스위치를 끄거나 설정 › 실험실 › 모두 되돌리기 (NoVRC 를 제거할 때도 저절로). 원래 값으로 정확히 되돌리고, NoVRC 가 만든 빈 키는 지웁니다.	How to undo: turn this switch off or use Settings › Labs › Revert all (also done automatically when NoVRC is uninstalled). The original value is restored exactly and an empty key NoVRC created is deleted.
+되돌릴 실험실 시스템 설정이 없습니다	No Labs system settings to revert
+실험실이 바꾼 시스템 설정(hosts · 방화벽 · IFEO)을 모두 원래대로 되돌릴까요?	Revert every system setting Labs changed (hosts, firewall, IFEO) to the original?
+관리자 권한을 허용하지 않았습니다	Administrator permission was not granted
+일부를 되돌리지 못했습니다 (NoVRC 기록 파일 참고)	Some could not be reverted (see the NoVRC log file)
+모두 원래대로 되돌렸습니다	Everything was restored to the original
+■ = 켜짐 · 켜기는 앱의 실험실 화면에서 (경고 확인 필요) · 모두 되돌리기: novrc labs revert	■ = on · turn on from the app's Labs page (warning must be confirmed) · revert all: novrc labs revert
+실험실 시스템 설정 상태 · 모두 원래대로 되돌리기	Labs system settings status · revert all to the original
+🧪 시스템 차단 — Windows 설정을 바꿈	🧪 System blocking — changes Windows settings
+Windows 의 hosts 파일 · 방화벽 · 레지스트리를 바꿔 막기를 더 세게 합니다. 켤 때 경고를 보여 주고 관리자 권한을 묻습니다. 바꾸기 전 값을 저장해 두었다가, 끄면 정확히 원래대로 되돌립니다. 켜 두면 잠시 허용 · 하루 허용 시간에도 막힙니다.	Makes blocking stronger by changing the Windows hosts file, firewall and registry. A warning is shown and administrator permission is asked when turning one on. The previous values are saved and restored exactly when turned off. While on, VRChat stays blocked even during a pause or daily allowance.
+실험실이 바꾼 Windows 설정이 있습니다: {0}	Windows settings changed by Labs: {0}
+실험실이 바꾼 Windows 설정이 없습니다.	Labs has not changed any Windows settings.
+hosts 파일 · 방화벽 규칙 · 레지스트리를 저장해 둔 원래 값으로 되돌리고 실험 기능을 모두 끕니다 (잠금 기간은 끝날 때까지 그대로). NoVRC 를 제거할 때도 저절로 되돌립니다.	Restores the hosts file, firewall rules and registry to the saved original values and turns off every lab feature (a lock period stays until it ends). This also happens automatically when NoVRC is uninstalled.
+모두 되돌리기	Revert all
+실험실이 바꾼 Windows 설정(hosts 파일 · 방화벽 규칙 · IFEO 레지스트리)을 모두 원래 값으로 되돌리고, 실험 기능을 모두 끕니다. 시스템 설정이 바뀌어 있으면 관리자 권한을 묻습니다.	Restores every Windows setting Labs changed (hosts file, firewall rules, IFEO registry) to the original values and turns off every lab feature. Administrator permission is asked if system settings were changed.
+실험실 모두 되돌리기	Revert all Labs
+관리자 권한을 허용하지 않아 시스템 설정은 되돌리지 못했습니다.	Administrator permission was not granted, so system settings were not reverted.
+일부를 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요.	Some could not be reverted. Try again or check the NoVRC log file.
+모두 원래대로 되돌렸습니다.	Everything was restored to the original.
+⚠ Windows 설정을 바꿉니다	⚠ This changes Windows settings
+이해했고 켭니다	I understand, turn on
+위험이 큰 기능입니다. 확인하려면 '실행 막기' 를 그대로 입력하세요.	This is a high-risk feature. To confirm, type 'block launch' exactly.
+실행 막기	block launch
+입력한 문구가 달라 켜지 않았습니다.	The text didn't match, so it was not turned on.
+시스템 차단 끄기	Turn off system blocking
+관리자 권한을 허용하지 않았습니다.	Administrator permission was not granted.
+켜지 못했습니다. NoVRC 기록 파일(log)을 확인하세요.	Could not turn it on. Check the NoVRC log file.
+원래대로 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요.	Could not restore the original. Try again or check the NoVRC log file.

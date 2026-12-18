@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
+using Microsoft.Win32;
 using NowKit;
 
 namespace NoVRC
@@ -22,7 +24,7 @@ namespace NoVRC
             void F(string rel) { var p = P(rel); Directory.CreateDirectory(Path.GetDirectoryName(p)); File.WriteAllText(p, "x"); }
             var procs = new List<Process>();
             double kills0 = Kit.GetNum("stat.kills", 0), dels0 = Kit.GetNum("stat.deletes", 0);
-            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools", "pin.hash", "pin.salt", "pin.fail", "pin.failUntil", "lab.watchdog", "lab.watchdog.clean" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
+            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools", "pin.hash", "pin.salt", "pin.fail", "pin.failUntil", "lab.watchdog", "lab.watchdog.clean", "lab.hosts", "lab.firewall", "lab.ifeo" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
             foreach (var k in keep.Keys) Kit.Set(k, null);
             Activity.Off = true;
             try
@@ -75,6 +77,51 @@ namespace NoVRC
                 Reg.SetForTest(R(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 438100"), "DisplayName", "VRChat");
                 F(@"Desktop\VRChat Creator Companion.lnk");
                 Reg.SetForTest(R(@"HKCU\Software\Other"), "x", "1");
+
+                // ── 실험실 › 시스템 차단 (임시 hosts · HKCU\Software\NowTest\NoVRC · 가짜 방화벽만) ──
+                {
+                    var raw = Encoding.GetEncoding(28591);
+                    var hp = SysLabs.HostsPath;
+                    var orig = raw.GetBytes("# copyright\r\n127.0.0.1 localhost\n# \u00E9\u00C0 end");   // 줄바꿈 없이 끝남 · 비 ASCII 바이트
+                    File.WriteAllBytes(hp, orig);
+                    File.SetAttributes(hp, FileAttributes.ReadOnly);
+                    var e1 = SysLabs.Set("hosts", true);
+                    var txt = File.ReadAllText(hp, raw);
+                    Check("실험실 › hosts: 켜면 VRChat 도메인 줄 덧붙임 · 원본 복사본 저장", e1 == null && SysLabs.IsOn("hosts") && txt.Contains("0.0.0.0 api.vrchat.cloud") && txt.Contains(":: vrchat.com") && txt.StartsWith("# copyright") && File.Exists(Path.Combine(SysLabs.BackupDir, "hosts.before")));
+                    var e2 = SysLabs.Set("hosts", false);
+                    Check("실험실 › hosts: 끄면 바이트까지 정확히 원래대로 · 읽기 전용 속성 유지 · 백업 정리", e2 == null && !SysLabs.IsOn("hosts") && File.ReadAllBytes(hp).SequenceEqual(orig) && (File.GetAttributes(hp) & FileAttributes.ReadOnly) != 0 && !File.Exists(Path.Combine(SysLabs.BackupDir, "hosts.state")) && !File.Exists(Path.Combine(SysLabs.BackupDir, "hosts.before")));
+                    var e2b = SysLabs.Set("hosts", true);
+                    File.SetAttributes(hp, FileAttributes.Normal);
+                    File.WriteAllText(hp, File.ReadAllText(hp, raw).Replace("127.0.0.1 localhost", "127.0.0.1 localhost\r\n10.0.0.1 nas") + "1.2.3.4 other\r\n", raw);
+                    SysLabs.Set("hosts", false);
+                    var t2 = File.ReadAllText(hp, raw);
+                    Check("실험실 › hosts: 그 사이 다른 줄이 생겨도 NoVRC 줄만 빼고 남의 줄은 남김", e2b == null && !SysLabs.IsOn("hosts") && !t2.Contains("vrchat") && t2.Contains("10.0.0.1 nas") && t2.Contains("1.2.3.4 other"));
+
+                    SysLabs.FakeRules.Clear();
+                    SysLabs.FakeRules["NoVRC Labs - Block VRChat (1)"] = @"C:\someone-else.exe";
+                    SysLabs.FakeRules["Other rule"] = @"C:\x.exe";
+                    var progs = SysLabs.FirewallPrograms();
+                    var e3 = SysLabs.Set("firewall", true);
+                    Check("실험실 › 방화벽: 모든 라이브러리의 VRChat 자리에 규칙 · 이름이 겹치면 다음 번호", e3 == null && SysLabs.IsOn("firewall") && progs.Count >= 3 && progs.All(x => SysLabs.FakeRules.ContainsValue(x)) && SysLabs.FakeRules["NoVRC Labs - Block VRChat (1)"] == @"C:\someone-else.exe" && progs.Any(x => x.StartsWith(P("Lib2"))) && progs.All(x => x.IndexOf("VRChat", StringComparison.OrdinalIgnoreCase) >= 0));
+                    var e4 = SysLabs.Set("firewall", false);
+                    Check("실험실 › 방화벽: 끄면 NoVRC 가 만든 규칙만 지움", e4 == null && !SysLabs.IsOn("firewall") && SysLabs.FakeRules.Count == 2 && SysLabs.FakeRules.ContainsKey("Other rule"));
+
+                    var ik = SysLabs.TestKey + @"\IFEO\VRChat.exe";
+                    using (var k = Registry.CurrentUser.CreateSubKey(ik)) { k.SetValue("Debugger", @"%SystemRoot%\old.exe", RegistryValueKind.ExpandString); k.SetValue("Other", 5, RegistryValueKind.DWord); }
+                    var e5 = SysLabs.Set("ifeo", true);
+                    bool ours; using (var k = Registry.CurrentUser.OpenSubKey(ik)) ours = (k.GetValue("Debugger") as string ?? "").Contains("--ifeo-block");
+                    var e6 = SysLabs.Set("ifeo", false);
+                    bool back; using (var k = Registry.CurrentUser.OpenSubKey(ik)) back = k.GetValueKind("Debugger") == RegistryValueKind.ExpandString && (string)k.GetValue("Debugger", null, RegistryValueOptions.DoNotExpandEnvironmentNames) == @"%SystemRoot%\old.exe" && (int)k.GetValue("Other") == 5;
+                    Check("실험실 › IFEO: 켜면 Debugger = NoVRC --ifeo-block, 끄면 원래 값 · 종류 그대로", e5 == null && e6 == null && ours && back && !SysLabs.IsOn("ifeo"));
+                    Registry.CurrentUser.DeleteSubKeyTree(ik, false);
+                    var e7 = new[] { SysLabs.Set("ifeo", true), SysLabs.Set("hosts", true), SysLabs.Set("firewall", true) };
+                    foreach (var x in e7) if (x != null) Cli.Err("  " + x);
+                    bool allOn = SysLabs.Ids.All(SysLabs.IsOn);
+                    var bad = SysLabs.RevertAll();
+                    bool keyGone; using (var k = Registry.CurrentUser.OpenSubKey(ik)) keyGone = k == null;
+                    Check("실험실 › 모두 되돌리기: 셋 다 끔 · 원래 없던 IFEO 키는 지움 · 백업 상태 파일 정리", allOn && bad.Count == 0 && !SysLabs.AnyOn && keyGone && !File.ReadAllText(hp, raw).Contains("vrchat") && !Directory.EnumerateFiles(SysLabs.BackupDir, "*.state").Any());
+                    Check("실험실 › IFEO 로 불렸을 때: 막았다고 남기고 1 로 끝냄", SysLabs.IfeoBlocked(new[] { "--ifeo-block", @"C:\X\VRChat.exe" }) == 1);
+                }
 
                 // ── 마지막 설치 · 실행 ──
                 F(@"Steam\userdata\123\config\localconfig.vdf");
@@ -207,6 +254,8 @@ namespace NoVRC
                 Kit.Set("stat.kills", kills0); Kit.Set("stat.deletes", dels0);
                 foreach (var kv in keep) Kit.Set(kv.Key, kv.Value);
                 try { Reg.DeleteTree(@"HKCU\Software\NoVRC-selftest"); } catch { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(SysLabs.TestKey, false); using (var k = Registry.CurrentUser.OpenSubKey(@"Software\NowTest")) if (k != null && k.SubKeyCount == 0 && k.ValueCount == 0) { k.Close(); Registry.CurrentUser.DeleteSubKey(@"Software\NowTest", false); } } catch { }
+                SysLabs.FakeRules.Clear();
                 try { Directory.Delete(root, true); } catch (Exception ex) { Cli.Err("정리 실패: " + ex.Message); }
             }
             Cli.Out(fail == 0 ? "ALL PASS" : fail + " FAIL");

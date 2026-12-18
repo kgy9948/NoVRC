@@ -1,5 +1,23 @@
 # 변경 기록
 
+## 1.3.0 — 2026-12-18
+- 실험실 › 시스템 차단 (기본 꺼짐, 관리자 권한, 켤 때 바꾸는 값 · 생길 수 있는 문제 · 되돌리는 법을 보여 주는 경고 창):
+  - 🧪 hosts 파일로 VRChat 사이트 · 서버 막기: hosts 파일 끝에 VRChat 도메인 18개 → 0.0.0.0 · :: 줄을 표시 줄 사이에 덧붙임. 끄면 덧붙인 줄만 빼서 바이트까지 원래 파일 그대로
+  - 🧪 방화벽으로 VRChat 인터넷 막기: Steam · Meta 라이브러리의 VRChat 폴더 안 VRChat.exe · start_protected_game.exe 만 나가는 연결을 막는 Windows 방화벽 규칙 추가 (방화벽 자체는 켜거나 끄지 않음). 끄면 NoVRC 가 만든 규칙만 지움
+  - 🧪 VRChat.exe 실행 자체를 막기 (IFEO): Image File Execution Options\VRChat.exe 의 Debugger 를 NoVRC 로 → VRChat 이 시작 전에 막힘 (문구를 입력해야 켜짐). 끄면 원래 값 · 종류 그대로, 원래 없던 키는 지움
+  - 바꾸기 전 값은 %ProgramData%\NAMU.LABS\NoVRC\labs-backup 에 저장. 설정 › 실험실 › 모두 되돌리기 · 명령줄 novrc labs revert · NoVRC 제거 때 모두 원래대로
+- 명령줄: novrc labs (실험실 시스템 설정 상태)
+
+---
+
+## 1.3.0 — 2026-12-18 (English)
+- Labs › System blocking (off by default, needs administrator, a warning shows what changes, possible problems and how to undo before turning on):
+  - 🧪 Block VRChat sites and servers with the hosts file: appends lines sending 18 VRChat domains to 0.0.0.0 and :: between marker lines at the end of the hosts file. Turning it off removes only those lines, leaving the file byte-for-byte as it was
+  - 🧪 Block VRChat's internet with the firewall: adds Windows Firewall rules blocking outbound connections of VRChat.exe and start_protected_game.exe inside the VRChat folder of your Steam and Meta libraries only (the firewall itself is never turned on or off). Turning it off deletes only the rules NoVRC created
+  - 🧪 Stop VRChat.exe from launching at all (IFEO): sets the Debugger value of Image File Execution Options\VRChat.exe to NoVRC so VRChat is stopped before it starts (a phrase must be typed to turn it on). Turning it off restores the original value and type, and deletes the key if it did not exist
+  - Previous values are saved in %ProgramData%\NAMU.LABS\NoVRC\labs-backup. Settings › Labs › Revert all, novrc labs revert and uninstalling NoVRC restore everything
+- Command line: novrc labs (Labs system settings status)
+
 ## 1.2.1 — 2026-12-18
 - 지우기는 늘 두 번 묻기: 지금 끄고 지우기 · 완전 삭제 · 앱 하나 지우기 · 기록 지우기 · 명령줄 novrc remove 모두 첫 확인 + 마지막 확인 (지금 끄고 지우기는 전에 확인 없이 바로 지웠음)
 - 조용한 모드: 알림 영역 아이콘 · 알림 풍선 없이 VRChat 만 막음 (설정 · novrc quiet on|off). NoVRC 를 다시 실행하거나 novrc show 로 숨긴 창을 다시 열 수 있고, 창 위 알림 줄에서 바로 끌 수 있음

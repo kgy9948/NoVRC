@@ -20,6 +20,8 @@ namespace NoVRC
                 DescKo = "VRChat 차단 — 켜면 끄고, 설치되면 지우고, 완전히 삭제", DescEn = "Blocks VRChat — closes it, removes installs, wipes it completely",
                 NeedsAdmin = false, ExtraThemes = false, Cli = true,
             };
+            // 실험실 › VRChat.exe 실행 막기: Windows 가 VRChat.exe 대신 부름 (가장 먼저, 빨리 끝냄)
+            if (args.Length >= 1 && args[0] == "--ifeo-block") return SysLabs.IfeoBlocked(args);
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--") || args.Length > 0 && (args[0] == "--help" || args[0] == "-h")) return CliMain(args);
@@ -29,11 +31,18 @@ namespace NoVRC
                 if (args[1] == "on") return AdminMode.Create() ? 0 : 1;
                 Apps.RestoreServices(); return AdminMode.Delete() ? 0 : 1;
             }
+            // 실험실 시스템 기능 (관리자 권한으로 불림): --lab-sys <hosts|firewall|ifeo> on|off · --lab-sys revert
+            if (args.Length >= 2 && args[0] == "--lab-sys")
+            {
+                if (args[1] == "revert") return SysLabs.RevertAll().Count == 0 ? 0 : 1;
+                return args.Length >= 3 && SysLabs.Ids.Contains(args[1]) && SysLabs.Set(args[1], args[2] == "on") == null ? 0 : 1;
+            }
             if (args.Length >= 2 && args[0] == "--watchdog") return int.TryParse(args[1], out var wp) ? Labs.RunWatchdog(wp) : 2;
             if (args.Length >= 1 && args[0] == "--cleanup")
             {
-                // NoVRC 를 지울 때: 꺼 둔 서비스를 원래대로 (관리자 권한이 필요하면 한 번 묻는다)
-                if (Apps.Saved().Count > 0) { if (Kit.IsAdmin) Apps.RestoreServices(); else Kit.RelaunchElevated("--cleanup", true); }
+                // NoVRC 를 지울 때: 꺼 둔 서비스 · 실험실이 바꾼 시스템 설정을 원래대로 (관리자 권한이 필요하면 한 번 묻는다)
+                bool lab = SysLabs.AnyOn;
+                if (Apps.Saved().Count > 0 || lab) { if (Kit.IsAdmin) { Apps.RestoreServices(); SysLabs.RevertAll(); } else Kit.RelaunchElevated("--cleanup", true); }
                 return 0;
             }
             bool quiet = args.Contains("--quiet");
@@ -175,6 +184,22 @@ namespace NoVRC
                         if (list.Count == 0) Cli.Out("기록이 없습니다");
                         return 0;
                     }
+                    case "labs":
+                    {
+                        if (a.Count > 0 && a[0] == "revert")
+                        {
+                            if (!SysLabs.AnyOn) { Cli.Out(I18n.T("되돌릴 실험실 시스템 설정이 없습니다")); return 0; }
+                            if (!Protect.CliAllow(argv)) return 3;
+                            if (!yes && !Cli.Confirm(I18n.T("실험실이 바꾼 시스템 설정(hosts · 방화벽 · IFEO)을 모두 원래대로 되돌릴까요?"))) return 1;
+                            if (Kit.IsAdmin) { var bad = SysLabs.RevertAll(); foreach (var b in bad) Cli.Err("  ✗ " + b); }
+                            else if (!Kit.RelaunchElevated("--lab-sys revert", true)) { Cli.Err(I18n.T("관리자 권한을 허용하지 않았습니다")); return 1; }
+                            Cli.Out(SysLabs.AnyOn ? I18n.T("일부를 되돌리지 못했습니다 (NoVRC 기록 파일 참고)") : I18n.T("모두 원래대로 되돌렸습니다"));
+                            return SysLabs.AnyOn ? 1 : 0;
+                        }
+                        foreach (var id in SysLabs.Ids) Cli.Out((SysLabs.IsOn(id) ? "■ " : "□ ") + id.PadRight(9) + " " + I18n.T(SysLabs.Name(id)));
+                        Cli.Out(I18n.T("■ = 켜짐 · 켜기는 앱의 실험실 화면에서 (경고 확인 필요) · 모두 되돌리기: novrc labs revert"));
+                        return 0;
+                    }
                     case "selftest": return SelfTest.Run();
                     default:
                         Cli.Out("NoVRC " + Kit.Version + " — " + I18n.T(Kit.Meta.DescKo));
@@ -188,6 +213,7 @@ namespace NoVRC
                         Cli.Out("  novrc pause <분> · resume     " + I18n.T("잠시 허용 (정한 시간 뒤 저절로 다시 막음) · 바로 다시 막기"));
                         Cli.Out("  novrc log [개수]              " + I18n.T("활동 기록 보기 (최근 것부터)"));
                         Cli.Out("  novrc quiet on|off · show     " + I18n.T("조용한 모드 (알림 영역 아이콘 · 알림 없음) · 숨긴 창 열기"));
+                        Cli.Out("  novrc labs [revert]           " + I18n.T("실험실 시스템 설정 상태 · 모두 원래대로 되돌리기"));
                         Cli.Out("  " + I18n.T("잠금 비밀번호를 정했으면 끄기 · 풀기 · 잠시 허용에 --pin <비밀번호> (없으면 물어봄)"));
                         return cmd == "help" ? 0 : 2;
                 }
