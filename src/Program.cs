@@ -36,8 +36,16 @@ namespace NoVRC
                 if (Apps.Saved().Count > 0) { if (Kit.IsAdmin) Apps.RestoreServices(); else Kit.RelaunchElevated("--cleanup", true); }
                 return 0;
             }
-            if (!Kit.SingleInstance()) return 0;
-            StartHidden = args.Contains("--tray");
+            bool quiet = args.Contains("--quiet");
+            if (quiet) { MainForm.Quiet = true; MainForm.AutoRun = true; }   // 조용히 설치한 뒤: NoVRC.exe --quiet
+            if (!Kit.SingleInstance())
+            {
+                if (!quiet && !args.Contains("--tray")) MainForm.SignalShow();   // 숨겨 둔 창 (조용한 모드 · 알림 영역) 열기
+                return 0;
+            }
+            StartHidden = args.Contains("--tray") || quiet;
+            if (MainForm.AutoRun) MainForm.AutoRun = true;   // 업데이트한 설치 프로그램이 --tray 없이 다시 적어 두면 바로잡음 (로그인할 때 창이 뜨지 않게)
+            MainForm.ListenShow();
             if (!Kit.GetBool("firstRun.done", false)) { Kit.Set("firstRun.done", true); MainForm.AutoRun = true; }
             if (Protect.At("firstRun.at") == null) Protect.SetAt("firstRun.at", DateTime.Now);
             Guard.Start();
@@ -100,7 +108,7 @@ namespace NoVRC
                         if (list.Count == 0 && apps.Count == 0) { Cli.Out("VRChat 흔적이 없습니다"); return 0; }
                         foreach (var t in list) Cli.Out($"  [{Targets.KindName(t.Kind)}] {t.Path}");
                         foreach (var f in apps) Cli.Out($"  [{Apps.GroupName(f.App.Group)}] {f.App.Name} — {Apps.Status(f)}");
-                        if (!yes && !Cli.Confirm(I18n.F("위 {0}곳을 지웁니다. 되돌릴 수 없습니다. 계속할까요?", list.Count + apps.Count))) return 1;
+                        if (!yes && (!Cli.Confirm(I18n.F("위 {0}곳을 지웁니다. 되돌릴 수 없습니다. 계속할까요?", list.Count + apps.Count)) || !Cli.Confirm(I18n.T("마지막 확인 — 정말 지울까요?")))) return 1;
                         Guard.Refresh(); Guard.KillAll(true);
                         var r = Targets.Remove(list);
                         int done = r.Removed; var failed = new List<string>(r.Failed); bool needAdmin = r.NeedAdmin;
@@ -149,6 +157,14 @@ namespace NoVRC
                         Cli.Out(I18n.F("{0} 까지 VRChat 을 막지 않습니다 (그 뒤 저절로 다시 막음)", Protect.PauseUntil.Value.ToString("HH:mm")));
                         return 0;
                     }
+                    case "quiet":
+                        if (a.Count == 0 || a[0] != "on" && a[0] != "off") { Cli.Out(I18n.T("조용한 모드: ") + (MainForm.Quiet ? I18n.T("켜짐") : I18n.T("꺼짐"))); Cli.Err("novrc quiet on|off"); return a.Count == 0 ? 0 : 2; }
+                        MainForm.Quiet = a[0] == "on";
+                        Cli.Out(MainForm.Quiet ? "조용한 모드를 켰습니다 (알림 영역 아이콘 · 알림 없음, 창은 novrc show)" : "조용한 모드를 껐습니다");
+                        return 0;
+                    case "show":
+                        if (MainForm.SignalShow()) { Cli.Out("NoVRC 창을 열었습니다"); return 0; }
+                        Cli.Err("NoVRC 가 켜져 있지 않습니다"); return 1;
                     case "resume":
                         Protect.Resume(); Cli.Out("다시 막습니다"); return 0;
                     case "log":
@@ -171,6 +187,7 @@ namespace NoVRC
                         Cli.Out("  novrc guard on|off            " + I18n.T("가드 켜기 · 끄기 (NoVRC 를 다시 켜면 적용)"));
                         Cli.Out("  novrc pause <분> · resume     " + I18n.T("잠시 허용 (정한 시간 뒤 저절로 다시 막음) · 바로 다시 막기"));
                         Cli.Out("  novrc log [개수]              " + I18n.T("활동 기록 보기 (최근 것부터)"));
+                        Cli.Out("  novrc quiet on|off · show     " + I18n.T("조용한 모드 (알림 영역 아이콘 · 알림 없음) · 숨긴 창 열기"));
                         Cli.Out("  " + I18n.T("잠금 비밀번호를 정했으면 끄기 · 풀기 · 잠시 허용에 --pin <비밀번호> (없으면 물어봄)"));
                         return cmd == "help" ? 0 : 2;
                 }

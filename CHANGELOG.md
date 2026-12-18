@@ -1,5 +1,23 @@
 # 변경 기록
 
+## 1.2.1 — 2026-12-18
+- 지우기는 늘 두 번 묻기: 지금 끄고 지우기 · 완전 삭제 · 앱 하나 지우기 · 기록 지우기 · 명령줄 novrc remove 모두 첫 확인 + 마지막 확인 (지금 끄고 지우기는 전에 확인 없이 바로 지웠음)
+- 조용한 모드: 알림 영역 아이콘 · 알림 풍선 없이 VRChat 만 막음 (설정 · novrc quiet on|off). NoVRC 를 다시 실행하거나 novrc show 로 숨긴 창을 다시 열 수 있고, 창 위 알림 줄에서 바로 끌 수 있음
+- 조용히 설치: NoVRC-<버전>-Setup.exe /S 로 설치 → NoVRC.exe --quiet 한 번 실행하면 조용한 모드 + 로그인 때 자동 시작
+- 고침: 알림 영역에 숨긴 창은 NoVRC 를 다시 실행해도 열리지 않던 문제
+- 고침: 업데이트 뒤 로그인할 때 NoVRC 창이 뜨던 문제 (설치 프로그램이 자동 시작을 --tray 없이 다시 적던 것을 바로잡음)
+- 설정에 'NoVRC 끝내기' 버튼 (알림 영역 아이콘이 없을 때도 끝낼 수 있게)
+
+---
+
+## 1.2.1 — 2026-12-18 (English)
+- Every removal asks twice: Close and remove now, Full removal, removing a single app, clearing the activity log and novrc remove all ask a first and a final confirmation (Close and remove now used to remove without asking)
+- Quiet mode: blocks VRChat with no notification-area icon or notice balloons (Settings · novrc quiet on|off). Run NoVRC again or use novrc show to bring the hidden window back; a banner in the window turns it off
+- Quiet install: install with NoVRC-<version>-Setup.exe /S, then run NoVRC.exe --quiet once for quiet mode with auto-start at sign-in
+- Fixed: a window hidden in the notification area did not open when NoVRC was run again
+- Fixed: the NoVRC window popped up at sign-in after an update (the installer rewrote auto-start without --tray; NoVRC now repairs it)
+- 'Quit NoVRC' button in Settings (so it can be quit without the tray icon)
+
 ## 1.2.0 — 2026-12-18
 - 잠금 비밀번호: 가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 끝내기 · 기록 지우기에 비밀번호를 물음 (PBKDF2 로만 저장, 5번 틀리면 1분 잠김, 명령줄은 --pin)
 - 잠시 허용: 15분 · 30분 · 1시간 · 2시간 동안 막지 않고, 시간이 지나면 저절로 다시 막음 (상태 화면 · 알림 영역 메뉴 · novrc pause <분> / resume)

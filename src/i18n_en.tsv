@@ -320,3 +320,19 @@ vrchat:// 링크 연결	vrchat:// link handler
 Steam 의 VR 실행 환경 — 다른 Steam VR 게임도 쓰지 못합니다	Steam's VR runtime — other Steam VR games stop working too
 Unity 에디터 전부 — VRChat 말고 다른 Unity 작업도 막힙니다	All Unity editors — other Unity work is blocked too, not just VRChat
 서비스로 돕니다 — 막으려면 관리자 모드	Runs as a service — needs admin mode to block
+마지막 확인 — 정말 지울까요? 지운 것은 되돌릴 수 없습니다.	Final check — really remove? What is removed cannot be restored.
+한 번 더 확인	Confirm once more
+마지막 확인 — 정말 지울까요?	Final check — really remove?
+켜져 있는 VRChat 을 끄고 설치본 {0}곳을 지웁니다. 되돌릴 수 없습니다.	Closes running VRChat and removes {0} install places. This cannot be undone.
+조용한 모드 — 알림 영역 아이콘과 알림을 숨겼습니다. 이 창은 NoVRC 를 다시 실행하면 열립니다.	Quiet mode — the notification-area icon and notices are hidden. Run NoVRC again to open this window.
+조용한 모드 끄기	Turn off quiet mode
+조용한 모드 — 알림 영역 아이콘 · 알림을 숨기고 VRChat 만 막기	Quiet mode — hide the notification-area icon and notices, just block VRChat
+조용한 모드를 켰습니다. 창을 닫으면 아무것도 보이지 않고 VRChat 만 막습니다.\n다시 열려면 시작 메뉴 · 바탕 화면의 NoVRC 를 실행하거나 명령줄에서 novrc show 를 쓰세요.	Quiet mode is on. When you close the window nothing is shown and VRChat is still blocked.\nTo open it again, run NoVRC from the Start menu or desktop, or use novrc show on the command line.
+조용히 설치: NoVRC-<버전>-Setup.exe /S 로 설치한 뒤 NoVRC.exe --quiet 를 한 번 실행하면 조용한 모드 + 로그인 때 자동 시작으로 켜집니다.	Quiet install: install with NoVRC-<version>-Setup.exe /S, then run NoVRC.exe --quiet once to start in quiet mode with auto-start at sign-in.
+NoVRC 끝내기	Quit NoVRC
+조용한 모드: 	Quiet mode: 
+조용한 모드를 켰습니다 (알림 영역 아이콘 · 알림 없음, 창은 novrc show)	Quiet mode on (no notification-area icon or notices; open the window with novrc show)
+조용한 모드를 껐습니다	Quiet mode off
+NoVRC 창을 열었습니다	Opened the NoVRC window
+NoVRC 가 켜져 있지 않습니다	NoVRC is not running
+조용한 모드 (알림 영역 아이콘 · 알림 없음) · 숨긴 창 열기	Quiet mode (no notification-area icon or notices) · open the hidden window

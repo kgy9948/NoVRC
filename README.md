@@ -15,6 +15,7 @@ VRChat 을 막는 Windows 프로그램 — **켜면 끄고, 설치되면 지우�
 - **잠금 비밀번호 · 잠시 허용 · 차단 시간표** — 가드 끄기 · 막기 풀기 · 끝내기에 비밀번호를 묻고, 정한 시간만 잠시 허용(지나면 저절로 다시 막음)하거나 고른 요일 · 시간에만 막습니다.
 - **활동 기록** — 끄고 · 지운 일을 날짜별로 남기고 요약 · CSV 내보내기. 'VRChat 없이 N일째'.
 - **실험실 (기본 꺼짐)** — 🧪 자기 보호 · 🧪 VRChat 웹 페이지 탭 닫기 · 🧪 잠금 기간 · 🧪 하루 허용 시간. 실험 기능은 불안정하거나 예고 없이 바뀔 수 있습니다.
+- **지우기는 늘 두 번 확인** · **조용한 모드** (알림 영역 아이콘 · 알림 없이 막기, 다시 실행하면 창이 열림)
 - **충돌 없음** — 드라이버 · 서비스 · 후킹 · 주입 · hosts · 방화벽을 쓰지 않고 일반 사용자 권한으로 동작합니다. 다른 게임도 쓰는 EasyAntiCheat · Steam · SteamVR 은 건드리지 않습니다.
 - 다크 · 라이트 · 자동 테마, 한국어 · English
 
@@ -46,6 +47,13 @@ Steam 앱은 설치 기록의 **이름까지 맞을 때만** 지웁니다. 다�
 ## 설치
 [Releases](https://github.com/kgy9948/NoVRC/releases) 에서 `NoVRC-<버전>-Setup.exe` (설치) 또는 `-Portable.zip` (압축만 풀어 실행).
 
+### 조용히 설치
+```
+NoVRC-<버전>-Setup.exe /S                              창 없이 설치 (기본 위치 %LOCALAPPDATA%\Programs\NoVRC, /D=폴더 로 바꿈)
+"%LOCALAPPDATA%\Programs\NoVRC\NoVRC.exe" --quiet      조용한 모드로 시작 (알림 영역 아이콘 · 알림 없음, 로그인하면 자동 시작)
+```
+숨긴 창은 NoVRC 를 다시 실행하거나 `novrc show` 로 열고, 설정 · 창 위 알림 줄 · `novrc quiet off` 로 조용한 모드를 끕니다.
+
 ## 명령줄
 ```
 novrc status                 가드 · 실행 · 설치 상태
@@ -57,6 +65,7 @@ novrc remove [--game] [--photos] [--vr] [--no-addons] [--no-tools] [--yes]   완
 novrc guard on|off           가드 켜기 · 끄기
 novrc pause <분> · resume    잠시 허용 (지나면 저절로 다시 막음) · 바로 다시 막기
 novrc log [개수]             활동 기록
+novrc quiet on|off · show    조용한 모드 · 숨긴 창 열기
 (잠금 비밀번호를 정했으면 끄기 · 풀기 · 잠시 허용에 --pin <비밀번호>)
 ```
 

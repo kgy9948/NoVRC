@@ -28,7 +28,11 @@ namespace NoVRC
             ExtraSettings = BuildExtraSettings;
             EnsureTray();
             Guard.Notice += OnNotice;
-            _live.Tick += (s, e) => { if (Visible && Page == "home") RefreshPage(); };
+            _live.Tick += (s, e) =>
+            {
+                if (_tray != null) _tray.Visible = !_demo && !Quiet;   // 조용한 모드는 명령줄에서도 바뀜
+                if (Visible && Page == "home") RefreshPage();
+            };
             _live.Start();
             FormClosed += (s, e) => { _live.Dispose(); Guard.Notice -= OnNotice; if (Current == this) Current = null; };
         }
@@ -37,6 +41,7 @@ namespace NoVRC
 
         void OnNotice(string msg)
         {
+            if (Quiet) return;
             try { BeginInvoke(new Action(() => { if (_tray != null && _tray.Visible) _tray.ShowBalloonTip(3000, "NoVRC", msg, ToolTipIcon.Info); })); } catch { }
         }
 
@@ -44,7 +49,7 @@ namespace NoVRC
         void EnsureTray()
         {
             if (_tray != null) return;
-            _tray = new NotifyIcon { Icon = Icon, Text = "NoVRC", Visible = !_demo };
+            _tray = new NotifyIcon { Icon = Icon, Text = "NoVRC", Visible = !_demo && !Quiet };
             var m = new ContextMenuStrip();
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
             var pause = new ToolStripMenuItem(I18n.T("잠시 허용"));
@@ -53,15 +58,42 @@ namespace NoVRC
             m.Items.Add(pause); m.Items.Add(resume);
             m.Opening += (s, e) => { resume.Visible = Protect.Paused; pause.Enabled = Guard.On; };
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(I18n.T("끝내기"), null, (s, e) =>
-            {
-                if (Guard.On && !Dialogs.Confirm(Current, "NoVRC 를 끝내면 VRChat 을 막지 않습니다. 끝낼까요?", "끝내기")) return;
-                if (Guard.On && !Protect.Allow(Current, "NoVRC 끝내기")) return;
-                _exit = true; _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close();
-            });
+            m.Items.Add(I18n.T("끝내기"), null, (s, e) => DoQuit(Current));
             _tray.ContextMenuStrip = m;
             _tray.DoubleClick += (s, e) => ShowMain();
         }
+        /// <summary>NoVRC 끝내기 (가드가 켜져 있으면 확인 + 비밀번호)</summary>
+        static void DoQuit(IWin32Window owner)
+        {
+            if (Guard.On && !Dialogs.Confirm(owner, "NoVRC 를 끝내면 VRChat 을 막지 않습니다. 끝낼까요?", "끝내기")) return;
+            if (Guard.On && !Protect.Allow(owner, "NoVRC 끝내기")) return;
+            _exit = true; if (_tray != null) _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close();
+        }
+
+        /// <summary>조용한 모드: 알림 영역 아이콘 · 알림 풍선을 숨기고 가드만 돈다 (NoVRC 를 다시 실행하면 창이 열림)</summary>
+        public static bool Quiet { get => Kit.GetBool("quiet", false); set => Kit.Set("quiet", value); }
+
+        /// <summary>다른 NoVRC 가 '창 열기'를 부르는 신호 (숨긴 창은 MainWindowHandle 이 없어 이걸로 연다)</summary>
+        const string ShowEvent = @"Local\NAMU.LABS.NoVRC.show";
+        static System.Threading.EventWaitHandle _show;
+        public static void ListenShow()
+        {
+            try { _show = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, ShowEvent); } catch { return; }
+            new System.Threading.Thread(() =>
+            {
+                while (true)
+                {
+                    try { _show.WaitOne(); var f = Current; if (f != null && !f.IsDisposed) f.BeginInvoke(new Action(ShowMain)); } catch { }
+                }
+            }) { IsBackground = true, Name = "NoVRC show" }.Start();
+        }
+        /// <summary>켜져 있는 NoVRC 의 창을 연다. 켜져 있지 않으면 false</summary>
+        public static bool SignalShow()
+        {
+            try { if (System.Threading.EventWaitHandle.TryOpenExisting(ShowEvent, out var e)) using (e) { e.Set(); return true; } } catch { }
+            return false;
+        }
+
         /// <summary>잠시 허용 (비밀번호 · 잠금 기간 확인)</summary>
         static void DoPause(IWin32Window owner, int minutes)
         {
@@ -84,7 +116,7 @@ namespace NoVRC
             if (!_exit && !Rebuilding && !DevShot.On && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true; Hide();
-                if (!Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray.ShowBalloonTip(4000, "NoVRC", I18n.T("알림 영역에서 계속 VRChat 을 막습니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info); }
+                if (!Quiet && !Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray.ShowBalloonTip(4000, "NoVRC", I18n.T("알림 영역에서 계속 VRChat 을 막습니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info); }
                 return;
             }
             base.OnFormClosing(e);
@@ -92,9 +124,16 @@ namespace NoVRC
 
         static TButton Btn(string text, BtnKind k = BtnKind.Normal) => new TButton(text, k, "");
 
+        /// <summary>지우기는 늘 두 번 묻는다 (첫 확인 + 마지막 확인)</summary>
+        static bool ConfirmDelete(IWin32Window owner, string text, string yes = "지우기")
+            => Dialogs.Confirm(owner, text, yes, "취소", true)
+            && Dialogs.Confirm(owner, "마지막 확인 — 정말 지울까요? 지운 것은 되돌릴 수 없습니다.", yes, "취소", true, "한 번 더 확인");
+
         // ── 상태 ──
         void BuildHome(FlowLayoutPanel f)
         {
+            if (!_demo && Quiet)
+                Banner("조용한 모드 — 알림 영역 아이콘과 알림을 숨겼습니다. 이 창은 NoVRC 를 다시 실행하면 열립니다.", ("조용한 모드 끄기", () => { Quiet = false; if (_tray != null) _tray.Visible = true; Banner(null); }, false));
             bool on = _demo || Guard.On;
             bool paused = !_demo && on && Protect.Paused, outside = !_demo && on && !paused && !Guard.Active;
             Header(f, "VRChat 차단", !on ? "가드가 꺼져 있습니다. 지금은 VRChat 을 막지 않습니다."
@@ -164,6 +203,8 @@ namespace NoVRC
             now.Click += (s, e) =>
             {
                 if (_demo) return;
+                var game = Targets.Game();
+                if (game.Count > 0 && !ConfirmDelete(this, I18n.F("켜져 있는 VRChat 을 끄고 설치본 {0}곳을 지웁니다. 되돌릴 수 없습니다.", game.Count))) return;
                 int k = Guard.KillAll(true);
                 var r = Targets.Remove(Targets.Game());
                 Dialogs.Info(this, I18n.F("끈 프로그램 {0}개 · 지운 곳 {1}곳 ({2})", k, r.Removed, Fs.Size(r.Bytes)) + (r.Failed.Count > 0 ? "\n\n" + I18n.T("지우지 못한 곳 (VRChat 이 아직 닫히는 중이면 잠시 뒤 가드가 다시 지웁니다):") + "\n" + string.Join("\n", r.Failed) : ""));
@@ -212,7 +253,7 @@ namespace NoVRC
                 var apps = Apps.DetectAll(true).Where(x => groups.Contains(x.App.Group) && x.Any).ToList();
                 if (sel.Count == 0 && apps.Count == 0) { Dialogs.Info(this, "VRChat 흔적이 없습니다."); return; }
                 var what = apps.Count == 0 ? "" : "\n\n" + I18n.T("함께 지울 프로그램: ") + string.Join(", ", apps.Select(x => x.App.Name));
-                if (!Dialogs.Confirm(this, I18n.F("{0}곳을 지웁니다{1}. 되돌릴 수 없습니다.", sel.Count + apps.Count, photos.Checked ? I18n.T(" (사진 포함)") : "") + what, "완전 삭제", "취소", true)) return;
+                if (!ConfirmDelete(this, I18n.F("{0}곳을 지웁니다{1}. 되돌릴 수 없습니다.", sel.Count + apps.Count, photos.Checked ? I18n.T(" (사진 포함)") : "") + what, "완전 삭제")) return;
                 Cursor = Cursors.WaitCursor;
                 Guard.Refresh(); Guard.KillAll(true);
                 System.Threading.Thread.Sleep(800);
@@ -272,6 +313,18 @@ namespace NoVRC
             var n = new TCheck("VRChat 을 끄거나 지우면 알림 띄우기") { Checked = _demo || Guard.Notify };
             n.CheckedChanged += (s, e) => { if (!_demo) Guard.Notify = n.Checked; };
             Full(c, n);
+            var q = new TCheck("조용한 모드 — 알림 영역 아이콘 · 알림을 숨기고 VRChat 만 막기") { Checked = !_demo && Quiet };
+            q.CheckedChanged += (s, e) =>
+            {
+                if (_demo || q.Checked == Quiet) return;
+                Quiet = q.Checked;
+                if (_tray != null) _tray.Visible = !Quiet;
+                if (Quiet) Dialogs.Info(this, "조용한 모드를 켰습니다. 창을 닫으면 아무것도 보이지 않고 VRChat 만 막습니다.\n다시 열려면 시작 메뉴 · 바탕 화면의 NoVRC 를 실행하거나 명령줄에서 novrc show 를 쓰세요.");
+            };
+            Full(c, q);
+            Full(c, Sub("조용히 설치: NoVRC-<버전>-Setup.exe /S 로 설치한 뒤 NoVRC.exe --quiet 를 한 번 실행하면 조용한 모드 + 로그인 때 자동 시작으로 켜집니다."));
+            var quit = Btn("NoVRC 끝내기"); quit.Click += (s, e) => { if (!_demo) DoQuit(this); };
+            Full(c, quit);
             f.Controls.Add(c);
             BuildProtectSettings(f);
         }
@@ -318,7 +371,7 @@ namespace NoVRC
                     del.Click += async (s, e) =>
                     {
                         if (_demo) return;
-                        if (!Dialogs.Confirm(this, I18n.F("{0} 을(를) 지웁니다 — 제거 프로그램 · 설치 폴더 · 설정까지. 되돌릴 수 없습니다.", a.Name), "지우기", "취소", true)) return;
+                        if (!ConfirmDelete(this, I18n.F("{0} 을(를) 지웁니다 — 제거 프로그램 · 설치 폴더 · 설정까지. 되돌릴 수 없습니다.", a.Name))) return;
                         del.Enabled = false; Cursor = Cursors.WaitCursor;
                         var full = await Task.Run(() => Apps.Detect(a, true));
                         var o = await Task.Run(() => Apps.Remove(full, true));
@@ -448,7 +501,7 @@ namespace NoVRC
             clr.Click += (s, e) =>
             {
                 if (_demo) return;
-                if (!Dialogs.Confirm(this, "활동 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "지우기", "취소", true) || !Protect.Allow(this, "기록 지우기")) return;
+                if (!ConfirmDelete(this, "활동 기록을 모두 지웁니다. 되돌릴 수 없습니다.") || !Protect.Allow(this, "기록 지우기")) return;
                 Activity.Clear(); RefreshPage();
             };
             Full(c, L.Row(exp, clr));
