@@ -1,5 +1,10 @@
 # 변경 기록
 
+## 1.3.1 (2026-12-18) — 업데이트 확인 · Update check
+- 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
+---
+- Update checks read the site's releases.json first, so they hit GitHub's rate limit (403) less often (data under 3 hours old is used as is, otherwise GitHub is asked).
+
 ## 1.3.0 — 2026-12-18
 - 실험실 › 시스템 차단 (기본 꺼짐, 관리자 권한, 켤 때 바꾸는 값 · 생길 수 있는 문제 · 되돌리는 법을 보여 주는 경고 창):
   - 🧪 hosts 파일로 VRChat 사이트 · 서버 막기: hosts 파일 끝에 VRChat 도메인 18개 → 0.0.0.0 · :: 줄을 표시 줄 사이에 덧붙임. 끄면 덧붙인 줄만 빼서 바이트까지 원래 파일 그대로
