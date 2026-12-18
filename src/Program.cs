@@ -23,6 +23,7 @@ namespace NoVRC
             // 실험실 › VRChat.exe 실행 막기: Windows 가 VRChat.exe 대신 부름 (가장 먼저, 빨리 끝냄)
             if (args.Length >= 1 && args[0] == "--ifeo-block") return SysLabs.IfeoBlocked(args);
             if (Updater.HandleApplyUpdate(args)) return 0;
+            if (args.Length >= 2 && args[0] == "--setup-shot") return SetupWizard.DevShots(args);
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--") || args.Length > 0 && (args[0] == "--help" || args[0] == "-h")) return CliMain(args);
             // 관리자 권한으로 불리는 도우미 (설정의 '관리자 모드' · 제거 프로그램의 정리)
@@ -55,7 +56,10 @@ namespace NoVRC
             StartHidden = args.Contains("--tray") || quiet;
             if (MainForm.AutoRun) MainForm.AutoRun = true;   // 업데이트한 설치 프로그램이 --tray 없이 다시 적어 두면 바로잡음 (로그인할 때 창이 뜨지 않게)
             MainForm.ListenShow();
-            if (!Kit.GetBool("firstRun.done", false)) { Kit.Set("firstRun.done", true); MainForm.AutoRun = true; }
+            bool fresh = !Kit.GetBool("firstRun.done", false);
+            // 처음 설정 마법사: 새로 설치해 처음 켤 때만. 이미 쓰던 사람(업데이트) · 조용히 설치는 띄우지 않음
+            if ((!fresh || quiet) && SetupWizard.Pending) SetupWizard.MarkSeen();
+            if (fresh) { Kit.Set("firstRun.done", true); MainForm.AutoRun = true; }
             if (Protect.At("firstRun.at") == null) Protect.SetAt("firstRun.at", DateTime.Now);
             Guard.Start();
             Kit.RunGui(() => new MainForm());

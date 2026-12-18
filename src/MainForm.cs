@@ -103,12 +103,24 @@ namespace NoVRC
             Guard.Say(I18n.F("{0} 까지 VRChat 을 막지 않습니다", Protect.PauseUntil.Value.ToString("HH:mm")));
             Current?.RefreshPage();
         }
-        static void ShowMain() { var f = Current; if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); }
+        static void ShowMain() { var f = Current; if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); f.MaybeSetup(); }
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             if (Program.StartHidden && !DevShot.On) { Program.StartHidden = false; BeginInvoke(new Action(Hide)); }
+            else MaybeSetup();
+        }
+
+        // ── 처음 설정 마법사 ──
+        /// <summary>아직 마법사를 본 적 없으면 (처음 켰을 때) 창이 보일 때 연다</summary>
+        void MaybeSetup() { if (!_demo && !DevShot.On && SetupWizard.Pending) BeginInvoke(new Action(OpenSetup)); }
+        /// <summary>마법사 열기. 테마 · 언어를 바꿨으면 창을 다시 만들고, 아니면 지금 화면을 새로 고침</summary>
+        void OpenSetup()
+        {
+            if (SetupWizard.Busy || IsDisposed) return;
+            if (SetupWizard.Run(this)) Kit.RequestRebuild();
+            else if (!IsDisposed) RefreshPage();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -284,8 +296,7 @@ namespace NoVRC
             auto.CheckedChanged += (s, e) =>
             {
                 if (_demo) return;
-                if (!auto.Checked && !AdminMode.On && !Protect.Allow(this, "자동 시작 끄기")) { auto.Checked = true; return; }
-                AutoRun = auto.Checked;
+                if (!SetAutoRun(this, auto.Checked)) auto.Checked = true;
             };
             Full(c, auto);
             bool adm = !_demo && AdminMode.On;
@@ -293,20 +304,7 @@ namespace NoVRC
             am.CheckedChanged += (s, e) =>
             {
                 if (_demo || am.Checked == AdminMode.On) return;
-                if (am.Checked)
-                {
-                    if (!Kit.RelaunchElevated("--admin-task on", true) || !AdminMode.On) { Dialogs.Error(this, "관리자 모드를 켜지 못했습니다 (권한을 허용하지 않음)"); am.Checked = false; return; }
-                    AutoRun = false;
-                    if (!Kit.IsAdmin && Dialogs.Confirm(this, "관리자 모드를 켰습니다. 지금 관리자 권한으로 다시 시작할까요?", "다시 시작", "다음 로그인 때"))
-                    { AdminMode.StartSoon(); _exit = true; _tray.Visible = false; Application.Exit(); }
-                }
-                else
-                {
-                    if (!Protect.Allow(this, "관리자 모드 끄기")) { am.Checked = true; return; }
-                    if (!Kit.RelaunchElevated("--admin-task off", true) || AdminMode.On) { Dialogs.Error(this, "관리자 모드를 끄지 못했습니다 (권한을 허용하지 않음)"); am.Checked = true; return; }
-                    AutoRun = true;
-                    Dialogs.Info(this, "관리자 모드를 껐습니다. NoVRC 가 멈춰 둔 서비스는 원래대로 되돌렸고, 다음 로그인부터 일반 권한으로 시작합니다.");
-                }
+                if (!SetAdminMode(this, am.Checked, true)) am.Checked = !am.Checked;
             };
             Full(c, am);
             Full(c, Sub(Kit.IsAdmin ? "지금 관리자 권한으로 실행 중입니다." : "Meta Horizon Link · Virtual Desktop 처럼 서비스로 도는 프로그램은 관리자 권한이 있어야 멈출 수 있습니다. 서비스 · 드라이버를 설치하지 않고 작업 스케줄러만 씁니다."));
@@ -314,17 +312,13 @@ namespace NoVRC
             n.CheckedChanged += (s, e) => { if (!_demo) Guard.Notify = n.Checked; };
             Full(c, n);
             var q = new TCheck("조용한 모드 — 알림 영역 아이콘 · 알림을 숨기고 VRChat 만 막기") { Checked = !_demo && Quiet };
-            q.CheckedChanged += (s, e) =>
-            {
-                if (_demo || q.Checked == Quiet) return;
-                Quiet = q.Checked;
-                if (_tray != null) _tray.Visible = !Quiet;
-                if (Quiet) Dialogs.Info(this, "조용한 모드를 켰습니다. 창을 닫으면 아무것도 보이지 않고 VRChat 만 막습니다.\n다시 열려면 시작 메뉴 · 바탕 화면의 NoVRC 를 실행하거나 명령줄에서 novrc show 를 쓰세요.");
-            };
+            q.CheckedChanged += (s, e) => { if (!_demo) SetQuiet(this, q.Checked); };
             Full(c, q);
             Full(c, Sub("조용히 설치: NoVRC-<버전>-Setup.exe /S 로 설치한 뒤 NoVRC.exe --quiet 를 한 번 실행하면 조용한 모드 + 로그인 때 자동 시작으로 켜집니다."));
             var quit = Btn("NoVRC 끝내기"); quit.Click += (s, e) => { if (!_demo) DoQuit(this); };
-            Full(c, quit);
+            var setup = Btn("처음 설정 다시"); setup.Click += (s, e) => { if (!_demo) OpenSetup(); };
+            Full(c, L.Row(setup, quit));
+            Full(c, Sub("처음 설정 다시: 처음 켰을 때의 설정 마법사(모양 · 시작 · 막기 · 보호 · 실험실)를 다시 엽니다."));
             f.Controls.Add(c);
             BuildProtectSettings(f);
             LabsRevertCard(f);
@@ -397,16 +391,7 @@ namespace NoVRC
             var pc = new TCard("잠금 비밀번호", "가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 끝내기에 비밀번호를 묻습니다.");
             bool has = !_demo && Protect.HasPin;
             Row(pc, "상태", L.Text(has ? I18n.T("켜짐") : I18n.T("꺼짐 — 누구나 가드를 끌 수 있습니다")));
-            string AskNew()
-            {
-                var a = Dialogs.Input(this, "새 잠금 비밀번호 (4자 이상)", "", "잠금 비밀번호", true);
-                if (a == null) return null;
-                if (a.Length < 4) { Dialogs.Error(this, "비밀번호는 4자 이상이어야 합니다."); return null; }
-                var b = Dialogs.Input(this, "한 번 더 넣으세요", "", "잠금 비밀번호", true);
-                if (b == null) return null;
-                if (a != b) { Dialogs.Error(this, "두 비밀번호가 다릅니다."); return null; }
-                return a;
-            }
+            string AskNew() => AskNewPin(this);
             if (!has)
             {
                 var set = Btn("비밀번호 정하기", BtnKind.Primary);
@@ -451,6 +436,54 @@ namespace NoVRC
             Full(sc, L.Row(save, now));
             Full(sc, Sub("시작과 끝이 같으면 하루 종일, 시작이 끝보다 늦으면 자정을 넘깁니다 (예: 22:00 ~ 07:00). 시간표 밖에서는 VRChat 을 막지 않습니다."));
             f.Controls.Add(sc);
+        }
+
+        /// <summary>새 잠금 비밀번호 두 번 받기 (취소 · 틀림 = null)</summary>
+        internal static string AskNewPin(IWin32Window o)
+        {
+            var a = Dialogs.Input(o, "새 잠금 비밀번호 (4자 이상)", "", "잠금 비밀번호", true);
+            if (a == null) return null;
+            if (a.Length < 4) { Dialogs.Error(o, "비밀번호는 4자 이상이어야 합니다."); return null; }
+            var b = Dialogs.Input(o, "한 번 더 넣으세요", "", "잠금 비밀번호", true);
+            if (b == null) return null;
+            if (a != b) { Dialogs.Error(o, "두 비밀번호가 다릅니다."); return null; }
+            return a;
+        }
+
+        /// <summary>관리자 모드 켜기 · 끄기 (UAC). 바뀌었으면 true. restart: 켠 뒤 지금 다시 시작할지 묻기</summary>
+        internal static bool SetAdminMode(IWin32Window o, bool on, bool restart)
+        {
+            if (on == AdminMode.On) return true;
+            if (on)
+            {
+                if (!Kit.RelaunchElevated("--admin-task on", true) || !AdminMode.On) { Dialogs.Error(o, "관리자 모드를 켜지 못했습니다 (권한을 허용하지 않음)"); return false; }
+                AutoRun = false;
+                if (!restart) Dialogs.Info(o, "관리자 모드를 켰습니다. 다음 로그인부터 관리자 권한으로 시작합니다.");
+                else if (!Kit.IsAdmin && Dialogs.Confirm(o, "관리자 모드를 켰습니다. 지금 관리자 권한으로 다시 시작할까요?", "다시 시작", "다음 로그인 때"))
+                { AdminMode.StartSoon(); _exit = true; if (_tray != null) _tray.Visible = false; Application.Exit(); }
+                return true;
+            }
+            if (!Protect.Allow(o, "관리자 모드 끄기")) return false;
+            if (!Kit.RelaunchElevated("--admin-task off", true) || AdminMode.On) { Dialogs.Error(o, "관리자 모드를 끄지 못했습니다 (권한을 허용하지 않음)"); return false; }
+            AutoRun = true;
+            Dialogs.Info(o, "관리자 모드를 껐습니다. NoVRC 가 멈춰 둔 서비스는 원래대로 되돌렸고, 다음 로그인부터 일반 권한으로 시작합니다.");
+            return true;
+        }
+
+        /// <summary>조용한 모드 켜기 · 끄기 (켤 때 안내)</summary>
+        internal static void SetQuiet(IWin32Window o, bool on)
+        {
+            if (on == Quiet) return;
+            Quiet = on;
+            if (_tray != null) _tray.Visible = !_demo && !on;
+            if (on) Dialogs.Info(o, "조용한 모드를 켰습니다. 창을 닫으면 아무것도 보이지 않고 VRChat 만 막습니다.\n다시 열려면 시작 메뉴 · 바탕 화면의 NoVRC 를 실행하거나 명령줄에서 novrc show 를 쓰세요.");
+        }
+
+        /// <summary>로그인 때 자동 시작 켜기 · 끄기 (끌 때 비밀번호). 바뀌었으면 true</summary>
+        internal static bool SetAutoRun(IWin32Window o, bool on)
+        {
+            if (!on && !AdminMode.On && !Protect.Allow(o, "자동 시작 끄기")) return false;
+            AutoRun = on; return true;
         }
 
         // ── 기록 ──
@@ -532,40 +565,18 @@ namespace NoVRC
             f.Controls.Add(warn);
 
             var c = new TCard("실험 기능");
-            Full(c, LabCheck("🧪 자기 보호", !_demo && Labs.Watchdog, v =>
-            {
-                if (!v && !Protect.Allow(this, "자기 보호 끄기")) return false;
-                Labs.Watchdog = v; if (v) Labs.WatchdogTick(); return true;
-            }));
-            Full(c, Sub("NoVRC 가 작업 관리자 등으로 강제로 꺼지면 몇 초 뒤 알림 영역에서 다시 켭니다. 작은 지킴이 프로세스(NoVRC --watchdog)가 함께 돕니다."));
+            Full(c, LabCheck("🧪 자기 보호", !_demo && Labs.Watchdog, v => LabToggle(this, "watchdog", v)));
+            Full(c, Sub(LabDesc("watchdog")));
 
-            Full(c, LabCheck("🧪 VRChat 웹 페이지 탭 닫기", !_demo && Labs.WebClose, v =>
-            {
-                if (!v && !Protect.Allow(this, "웹 페이지 탭 닫기 끄기")) return false;
-                Labs.WebClose = v; return true;
-            }));
-            Full(c, Sub("앞에 있는 브라우저 창 제목에 VRChat 이 들어 있으면 그 탭을 닫습니다 (Ctrl+W). VRChat 이야기를 하는 다른 페이지도 닫힐 수 있습니다."));
+            Full(c, LabCheck("🧪 VRChat 웹 페이지 탭 닫기", !_demo && Labs.WebClose, v => LabToggle(this, "webclose", v)));
+            Full(c, Sub(LabDesc("webclose")));
 
             bool lockOn = !_demo && Labs.LockActive;
-            Full(c, LabCheck("🧪 잠금 기간", lockOn, v =>
-            {
-                if (!v) { if (Labs.LockActive) { Protect.Allow(this, "잠금 기간 끄기"); return false; } Labs.Lock = false; return true; }
-                var labels = Labs.LockChoices.Select(d => I18n.F("{0}일", d)).ToList();
-                int i = Dialogs.Pick(this, "얼마 동안 잠글까요?", labels, 0, "잠금 기간");
-                if (i < 0) return false;
-                if (!Dialogs.Confirm(this, I18n.F("{0} 동안 가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 비밀번호 바꾸기 · 끝내기를 할 수 없습니다. 잠금 비밀번호로도 풀 수 없고, 기간이 끝나야 풀립니다. 켤까요?", labels[i]), "잠그기", "취소", true)) return false;
-                if (!Protect.Allow(this, "잠금 기간 켜기")) return false;
-                Labs.StartLock(Labs.LockChoices[i]); return true;
-            }));
-            Full(c, Sub(lockOn ? I18n.F("{0} 까지 잠겨 있습니다.", Labs.LockUntil.Value.ToString("yyyy-MM-dd HH:mm"))
-                : "정한 날까지 막기를 약하게 하는 모든 일을 막습니다 (스스로 다짐할 때). 일반 권한 앱이라 NoVRC 를 지우는 것까지는 막지 못합니다."));
+            Full(c, LabCheck("🧪 잠금 기간", lockOn, v => LabToggle(this, "lock", v)));
+            Full(c, Sub(lockOn ? I18n.F("{0} 까지 잠겨 있습니다.", Labs.LockUntil.Value.ToString("yyyy-MM-dd HH:mm")) : LabDesc("lock")));
 
             bool alw = !_demo && Labs.Allowance;
-            Full(c, LabCheck("🧪 하루 허용 시간", alw, v =>
-            {
-                if (v && !Protect.Allow(this, "하루 허용 시간 켜기")) return false;
-                Labs.Allowance = v; return true;
-            }));
+            Full(c, LabCheck("🧪 하루 허용 시간", alw, v => LabToggle(this, "allowance", v)));
             var mins = Labs.AllowanceChoices;
             var cb = new TCombo(140, mins.Select(m => (object)Protect.Minutes(m)).ToArray()) { SelectedIndex = Math.Max(0, Array.IndexOf(mins, _demo ? 60 : Labs.AllowanceMin)), Enabled = alw };
             bool cbBusy = false;
@@ -577,7 +588,7 @@ namespace NoVRC
                 Labs.AllowanceMin = nv;
             };
             Full(c, L.Row(L.Text("하루에", true), cb, L.Text(alw ? I18n.F("오늘 남은 시간 {0}분", Labs.LeftSeconds / 60) : "", true)));
-            Full(c, Sub("VRChat 을 하루 정한 시간까지만 허용하고, 다 쓰면 끕니다 (5분 남으면 알림). 켜 둔 동안에는 VRChat 설치본을 지우지 않습니다. VR · 애드온 · 도구 막기는 그대로입니다."));
+            Full(c, Sub(LabDesc("allowance")));
             f.Controls.Add(c);
 
             // ── 시스템 차단 (Windows 설정을 바꿈) ──
@@ -586,7 +597,7 @@ namespace NoVRC
             foreach (var id in SysLabs.Ids)
             {
                 string iid = id;
-                Full(sc, LabCheck(SysLabs.Name(id), !_demo && SysLabs.IsOn(id), v => SysToggle(iid, v)));
+                Full(sc, LabCheck(SysLabs.Name(id), !_demo && SysLabs.IsOn(id), v => SysToggle(this, iid, v)));
                 Full(sc, Sub(SysLabs.Desc(id)));
             }
             f.Controls.Add(sc);
@@ -624,22 +635,56 @@ namespace NoVRC
             RefreshPage();
         }
 
-        bool SysToggle(string id, bool on)
+        /// <summary>실험실 기능 켜기 · 끄기 (실험실 화면 · 처음 설정 마법사가 같이 씀). 안 바뀌었으면 false</summary>
+        internal static bool LabToggle(IWin32Window o, string id, bool v)
+        {
+            switch (id)
+            {
+                case "watchdog":
+                    if (!v && !Protect.Allow(o, "자기 보호 끄기")) return false;
+                    Labs.Watchdog = v; if (v) Labs.WatchdogTick(); return true;
+                case "webclose":
+                    if (!v && !Protect.Allow(o, "웹 페이지 탭 닫기 끄기")) return false;
+                    Labs.WebClose = v; return true;
+                case "lock":
+                {
+                    if (!v) { if (Labs.LockActive) { Protect.Allow(o, "잠금 기간 끄기"); return false; } Labs.Lock = false; return true; }
+                    var labels = Labs.LockChoices.Select(d => I18n.F("{0}일", d)).ToList();
+                    int i = Dialogs.Pick(o, "얼마 동안 잠글까요?", labels, 0, "잠금 기간");
+                    if (i < 0) return false;
+                    if (!Dialogs.Confirm(o, I18n.F("{0} 동안 가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 비밀번호 바꾸기 · 끝내기를 할 수 없습니다. 잠금 비밀번호로도 풀 수 없고, 기간이 끝나야 풀립니다. 켤까요?", labels[i]), "잠그기", "취소", true)) return false;
+                    if (!Protect.Allow(o, "잠금 기간 켜기")) return false;
+                    Labs.StartLock(Labs.LockChoices[i]); return true;
+                }
+                case "allowance":
+                    if (v && !Protect.Allow(o, "하루 허용 시간 켜기")) return false;
+                    Labs.Allowance = v; return true;
+                default: return SysToggle(o, id, v);
+            }
+        }
+        internal static string LabDesc(string id) =>
+            id == "watchdog" ? "NoVRC 가 작업 관리자 등으로 강제로 꺼지면 몇 초 뒤 알림 영역에서 다시 켭니다. 작은 지킴이 프로세스(NoVRC --watchdog)가 함께 돕니다."
+            : id == "webclose" ? "앞에 있는 브라우저 창 제목에 VRChat 이 들어 있으면 그 탭을 닫습니다 (Ctrl+W). VRChat 이야기를 하는 다른 페이지도 닫힐 수 있습니다."
+            : id == "lock" ? "정한 날까지 막기를 약하게 하는 모든 일을 막습니다 (스스로 다짐할 때). 일반 권한 앱이라 NoVRC 를 지우는 것까지는 막지 못합니다."
+            : id == "allowance" ? "VRChat 을 하루 정한 시간까지만 허용하고, 다 쓰면 끕니다 (5분 남으면 알림). 켜 둔 동안에는 VRChat 설치본을 지우지 않습니다. VR · 애드온 · 도구 막기는 그대로입니다."
+            : SysLabs.Desc(id);
+
+        internal static bool SysToggle(IWin32Window owner, string id, bool on)
         {
             if (on)
             {
-                if (Dialogs.Custom(this, "⚠ Windows 설정을 바꿉니다", SysLabs.Warning(id), new[] { "이해했고 켭니다", "취소" }, b => { }, 640) != 0) return false;
+                if (Dialogs.Custom(owner, "⚠ Windows 설정을 바꿉니다", SysLabs.Warning(id), new[] { "이해했고 켭니다", "취소" }, b => { }, 640) != 0) return false;
                 if (id == "ifeo")
                 {
-                    var t = Dialogs.Input(this, "위험이 큰 기능입니다. 확인하려면 '실행 막기' 를 그대로 입력하세요.", "", "한 번 더 확인");
+                    var t = Dialogs.Input(owner, "위험이 큰 기능입니다. 확인하려면 '실행 막기' 를 그대로 입력하세요.", "", "한 번 더 확인");
                     if (t == null) return false;
-                    if (t.Trim() != "실행 막기" && !t.Trim().Equals(I18n.T("실행 막기"), StringComparison.OrdinalIgnoreCase)) { Dialogs.Error(this, "입력한 문구가 달라 켜지 않았습니다."); return false; }
+                    if (t.Trim() != "실행 막기" && !t.Trim().Equals(I18n.T("실행 막기"), StringComparison.OrdinalIgnoreCase)) { Dialogs.Error(owner, "입력한 문구가 달라 켜지 않았습니다."); return false; }
                 }
             }
-            else if (!Protect.Allow(this, "시스템 차단 끄기")) return false;
+            else if (!Protect.Allow(owner, "시스템 차단 끄기")) return false;
             if (Kit.IsAdmin) SysLabs.Set(id, on);
-            else if (!Kit.RelaunchElevated("--lab-sys " + id + (on ? " on" : " off"), true)) { Dialogs.Error(this, "관리자 권한을 허용하지 않았습니다."); return false; }
-            if (SysLabs.IsOn(id) != on) { Dialogs.Error(this, on ? "켜지 못했습니다. NoVRC 기록 파일(log)을 확인하세요." : "원래대로 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요."); return false; }
+            else if (!Kit.RelaunchElevated("--lab-sys " + id + (on ? " on" : " off"), true)) { Dialogs.Error(owner, "관리자 권한을 허용하지 않았습니다."); return false; }
+            if (SysLabs.IsOn(id) != on) { Dialogs.Error(owner, on ? "켜지 못했습니다. NoVRC 기록 파일(log)을 확인하세요." : "원래대로 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요."); return false; }
             Kit.Set("lab." + id, on);
             return true;
         }

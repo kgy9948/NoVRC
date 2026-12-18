@@ -388,3 +388,40 @@ hosts 파일 · 방화벽 규칙 · 레지스트리를 저장해 둔 원래 값�
 관리자 권한을 허용하지 않았습니다.	Administrator permission was not granted.
 켜지 못했습니다. NoVRC 기록 파일(log)을 확인하세요.	Could not turn it on. Check the NoVRC log file.
 원래대로 되돌리지 못했습니다. 다시 시도하거나 NoVRC 기록 파일(log)을 확인하세요.	Could not restore the original. Try again or check the NoVRC log file.
+# 1.4.0 처음 설정 마법사
+모양	Look
+시작	Startup
+보호	Protection
+끝	Done
+화면 모양과 언어를 고릅니다. 고르면 바로 바뀝니다.	Choose the look and language. Changes apply right away.
+NoVRC 를 언제 · 어떻게 켤지 고릅니다.	Choose when and how NoVRC starts.
+VRChat 을 어떻게 막을지 고릅니다. 그대로 두면 지금 기본값으로 막습니다.	Choose how VRChat is blocked. Leave it as is to block with the defaults.
+다른 사람이 (또는 마음이 약해진 내가) 막기를 쉽게 풀지 못하게 합니다.	Keeps others (or a weaker-willed you) from easily undoing the blocking.
+설정을 마쳤습니다. 아래는 지금 설정입니다.	Setup is done. Here are your current settings.
+NoVRC 처음 설정	NoVRC setup
+모두 건너뛰기	Skip all
+Enter 다음 · ← 이전 · Esc 닫기 · 1~9 항목 고르기	Enter next · ← back · Esc close · 1–9 pick an item
+이전	Back
+다음	Next
+시작하기	Get started
+관리자 모드	Administrator mode
+관리자 모드가 켜져 있어 로그인할 때 작업 스케줄러로 관리자 권한으로 시작합니다.	Administrator mode is on, so NoVRC starts with administrator rights from Task Scheduler at sign-in.
+조용한 모드에서는 창을 닫으면 아무것도 보이지 않습니다. NoVRC 를 다시 실행하거나 novrc show 로 창을 엽니다.	In quiet mode nothing is visible once the window is closed. Run NoVRC again or use novrc show to open the window.
+켜거나 끄면 그때 권한 요청(UAC)이 뜹니다. 필요 없으면 꺼 둔 채로 두세요.	Turning it on or off shows a permission prompt (UAC) right then. Leave it off if you don't need it.
+프로그램을 하나씩 고르려면 'VR · 애드온 · 도구' 화면을 쓰세요.	To pick programs one by one, use the 'VR · Add-ons · Tools' page.
+지금	Now
+고른 요일 · 시간에만 막으려면 설정 › 차단 시간표에서 정합니다. 기본은 늘 막음입니다.	To block only on chosen days and hours, set it in Settings › Block schedule. The default is always.
+비밀번호는 설정 › 잠금 비밀번호에서 바꾸거나 없앨 수 있습니다.	The PIN can be changed or removed in Settings › Lock PIN.
+하루 허용 시간의 길이는 '실험실' 화면에서 고릅니다 (기본 1시간).	The length of the daily allowance is chosen on the 'Labs' page (default 1 hour).
+모두 되돌리기는 설정 · 실험실 화면에 있고, NoVRC 를 제거할 때도 저절로 되돌립니다.	Revert all is on the Settings and Labs pages, and uninstalling NoVRC reverts everything automatically.
+지금 설정	Current settings
+로그인 때 시작	Start at sign-in
+켜짐 (관리자 모드)	On (administrator mode)
+조용한 모드	Quiet mode
+설치되면 지우기	Remove when installed
+{0}/{1} 묶음	{0}/{1} groups
+언제든 바꿀 수 있습니다	Change it any time
+모든 설정은 설정 화면에서 언제든 바꿀 수 있습니다. 이 마법사는 설정 › '처음 설정 다시' 로 다시 열 수 있습니다.	Every setting can be changed any time on the Settings page. Open this wizard again with Settings › 'Run setup again'.
+처음 설정 다시	Run setup again
+처음 설정 다시: 처음 켰을 때의 설정 마법사(모양 · 시작 · 막기 · 보호 · 실험실)를 다시 엽니다.	Run setup again: opens the first-run setup wizard (look · startup · blocking · protection · Labs) again.
+관리자 모드를 켰습니다. 다음 로그인부터 관리자 권한으로 시작합니다.	Administrator mode is on. NoVRC starts with administrator rights from the next sign-in.

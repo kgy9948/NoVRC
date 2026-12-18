@@ -1,5 +1,16 @@
 # 변경 기록
 
+## 1.4.0 (2026-12-18) — 처음 설정 마법사 · Setup wizard
+- 처음 설정 마법사: 새로 설치해 처음 켜면 6단계로 고릅니다 — ① 모양 (테마 자동 · 심플 라이트 · 심플 다크, 언어 자동 · 한국어 · English) → ② 시작 (로그인 때 알림 영역에서 시작 · 조용한 모드 · 관리자 모드, 관리자 모드는 그때 권한 요청) → ③ 막기 (가드 · 설치되면 지우기 · 알림 · VR · 애드온 · 제작 도구 묶음) → ④ 보호 (잠금 비밀번호) → ⑤ 실험실 (실험 기능 4개 + 시스템 차단 3개, 켤 때 원래의 경고 · 확인 · 관리자 권한을 그대로 거침) → ⑥ 끝 (지금 설정 요약)
+  - 고르는 즉시 적용, 아무것도 안 고르면 지금 기본값 그대로. 막기를 약하게 하는 선택은 설정 화면처럼 확인 · 잠금 비밀번호 · 잠금 기간을 거침
+  - 모든 단계를 건너뛸 수 있고 (모두 건너뛰기), 중간에 닫아도 다시 뜨지 않음. 업데이트한 사람 · 조용히 설치(--quiet)한 경우는 띄우지 않음
+  - 설정 › '처음 설정 다시' 로 언제든 다시 열기. 키보드: Enter · → 다음, ← 이전, Esc 닫기, 1~9 이 화면의 항목 고르기
+---
+- Setup wizard: a fresh install asks 6 steps on first start — ① Look (theme Auto · Simple light · Simple dark, language Auto · 한국어 · English) → ② Startup (start in the notification area at sign-in · quiet mode · administrator mode, which asks for permission right then) → ③ Block (guard · remove when installed · notices · VR · add-on · creator tool groups) → ④ Protection (lock PIN) → ⑤ Labs (4 experimental features + 3 system blocks, each going through its original warning, confirmation and administrator prompt) → ⑥ Done (summary of current settings)
+  - Choices apply right away; choosing nothing keeps the current defaults. Anything that weakens blocking asks for confirmation, the lock PIN and the lock period just like Settings
+  - Every step can be skipped (Skip all), and closing it midway counts as seen. It does not appear after updates or for quiet installs (--quiet)
+  - Settings › 'Run setup again' opens it any time. Keyboard: Enter · → next, ← back, Esc close, 1–9 pick an item on the page
+
 ## 1.3.1 (2026-12-18) — 업데이트 확인 · Update check
 - 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
 ---
