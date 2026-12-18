@@ -22,10 +22,29 @@ namespace NoVRC
             void F(string rel) { var p = P(rel); Directory.CreateDirectory(Path.GetDirectoryName(p)); File.WriteAllText(p, "x"); }
             var procs = new List<Process>();
             double kills0 = Kit.GetNum("stat.kills", 0), dels0 = Kit.GetNum("stat.deletes", 0);
-            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
+            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools", "pin.hash", "pin.salt", "pin.fail", "pin.failUntil", "lab.watchdog", "lab.watchdog.clean" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
             foreach (var k in keep.Keys) Kit.Set(k, null);
+            Activity.Off = true;
             try
             {
+                // ── 시간표 · 비밀번호 · 실험실 판단 ──
+                var mon = new DateTime(2026, 12, 14);   // 월요일
+                Check("시간표: 평일 09~18 (월 10시 막음 · 월 20시 · 토 10시 안 막음)", Protect.InSchedule(mon.AddHours(10), "1111100", 540, 1080) && !Protect.InSchedule(mon.AddHours(20), "1111100", 540, 1080) && !Protect.InSchedule(mon.AddDays(5).AddHours(10), "1111100", 540, 1080));
+                Check("시간표: 자정 넘김 22~07 은 시작한 날의 요일로 (금 23시 · 토 3시 막음, 토 23시 · 일 3시 안 막음)", Protect.InSchedule(mon.AddDays(4).AddHours(23), "1111100", 1320, 420) && Protect.InSchedule(mon.AddDays(5).AddHours(3), "1111100", 1320, 420) && !Protect.InSchedule(mon.AddDays(5).AddHours(23), "1111100", 1320, 420) && !Protect.InSchedule(mon.AddDays(6).AddHours(3), "1111100", 1320, 420));
+                Check("시간표: 시작 = 끝이면 그 요일 하루 종일", Protect.InSchedule(mon.AddHours(0.5), "1000000", 0, 0) && !Protect.InSchedule(mon.AddDays(1), "1000000", 0, 0));
+                Protect.SetPin("4821");
+                Check("잠금 비밀번호: 맞는 것만 통과 · 평문 저장 안 함", Protect.CheckPin("4821") && !Protect.CheckPin("4822") && !Protect.CheckPin("") && !Kit.Get("pin.hash", "").Contains("4821"));
+                for (int i = 0; i < 5; i++) Protect.TryPin("0000");
+                Check("잠금 비밀번호: 5번 틀리면 맞는 비밀번호도 잠시 거절", Protect.TryPin("4821") != null);
+                Kit.Set("pin.failUntil", null);
+                Protect.SetPin(null);
+                Check("잠금 비밀번호 없애기", !Protect.HasPin && Protect.CheckPin("아무거나"));
+                Check("실험실 › 웹 탭: 제목 · 브라우저 판단 (NoVRC 페이지는 제외)", Labs.IsVrcTitle("VRChat - Home - Chrome") && Labs.IsVrcTitle("Login | vrchat") && !Labs.IsVrcTitle("kgy9948/NoVRC: VRChat 차단") && !Labs.IsVrcTitle("YouTube") && Labs.IsBrowser("msedge") && Labs.IsBrowser("Chrome") && !Labs.IsBrowser("explorer"));
+                Labs.Watchdog = true; Kit.Set("lab.watchdog.clean", 1234.0);
+                Check("실험실 › 자기 보호: 강제로 꺼졌을 때만 다시 켬 (정상 종료 · 다른 NoVRC · 꺼짐이면 안 켬)", Labs.ShouldRestart(999, false) && !Labs.ShouldRestart(1234, false) && !Labs.ShouldRestart(999, true));
+                Labs.Watchdog = false;
+                Check("실험실 › 자기 보호: 꺼져 있으면 안 켬", !Labs.ShouldRestart(999, false));
+
                 // ── 가짜 설치 ──
                 F(@"Steam\steamapps\common\VRChat\VRChat_Data\a.bin");
                 F(@"Steam\steamapps\appmanifest_438100.acf");
@@ -183,6 +202,7 @@ namespace NoVRC
             catch (Exception ex) { Cli.Err("ERROR " + ex); fail++; }
             finally
             {
+                Activity.Off = false;
                 foreach (var p in procs) try { if (!p.HasExited) p.Kill(); p.WaitForExit(2000); } catch { }
                 Kit.Set("stat.kills", kills0); Kit.Set("stat.deletes", dels0);
                 foreach (var kv in keep) Kit.Set(kv.Key, kv.Value);

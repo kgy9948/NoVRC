@@ -1,0 +1,322 @@
+# NoVRC 영어 표 (한국어 원문 → English). \n 은 줄바꿈
+끔	Closed
+지움	Removed
+서비스	Service
+웹	Web
+잠시 허용	Pause
+다시 막음	Resumed
+가드	Guard
+비밀번호	PIN
+잠금 기간	Lock period
+허용 시간	Allowance
+시각	Time
+종류	Type
+내용	Details
+VR 실행 프로그램	VR runtimes
+VRChat 애드온	VRChat add-ons
+제작 도구 (VCC · ALCOM · Unity)	Creator tools (VCC · ALCOM · Unity)
+Steam 설치 폴더	Steam install folder
+Steam 설치 기록	Steam install record
+Steam 부속 파일	Steam companion files
+제거 목록 항목	Uninstall list entry
+설정 · 데이터	Settings · data
+설정 파일	Settings file
+조용히 지우는 방법을 몰라 건너뜀 (직접 '지우기'를 누르세요)	Skipped: no silent uninstall known (press 'Remove' yourself)
+관리자 권한 필요	Needs administrator rights
+10분 안에 끝나지 않았습니다	Did not finish within 10 minutes
+관리자 권한을 허용하지 않음	Administrator rights were not allowed
+Store 앱을 지우지 못했습니다	Could not remove the Store app
+설치 폴더	Install folder
+설치됨	Installed
+데이터만 남음	Only data left
+없음	None
+서비스 {0}	Service {0}
+가드를 켬	Guard turned on
+가드를 끔	Guard turned off
+잠시 허용이 끝나 다시 막습니다	Pause is over — blocking again
+{0} 의 서비스를 멈췄습니다	Stopped the services of {0}
+VRChat 설치 파일을 지웠습니다 ({0}곳, {1})	Removed VRChat install files ({0} places, {1})
+{0} 을(를) 지웠습니다 ({1})	Removed {0} ({1})
+{0} 이(가) 설치되어 있습니다 — 지우려면 관리자 모드를 켜거나 'VR · 애드온 · 도구'에서 지우세요	{0} is installed — turn on admin mode or remove it in 'VR · Add-ons · Tools'
+{0} 을(를) 지웠습니다	Removed {0}
+VRChat 을 껐습니다	Closed VRChat
+{0} 을(를) 껐습니다	Closed {0}
+VRChat 로그	VRChat log
+NoVRC 가 막음	Blocked by NoVRC
+기록 없음	No record
+방금	just now
+{0}분 전	{0} min ago
+{0}시간 전	{0} h ago
+{0}일 전	{0} days ago
+{0}일 잠금 기간 시작	Started a {0}-day lock period
+잠금 기간이 끝남	Lock period ended
+오늘 VRChat 허용 시간이 5분 남았습니다	5 minutes of today's VRChat allowance left
+오늘 허용 시간을 다 써서 VRChat 을 끕니다	Today's allowance is used up — closing VRChat
+오늘 VRChat 허용 시간을 다 썼습니다	Today's VRChat allowance is used up
+VRChat 웹 페이지 탭을 닫았습니다 ({0})	Closed a VRChat web page tab ({0})
+VRChat 웹 페이지 탭을 닫았습니다	Closed a VRChat web page tab
+NoVRC 가 강제로 꺼져 다시 켰습니다 (자기 보호)	NoVRC was force-closed and restarted (self-protection)
+상태	Status
+VR · 애드온 · 도구	VR · Add-ons · Tools
+완전 삭제	Full removal
+기록	Activity
+실험실	Labs
+열기	Open
+지금 다시 막기	Block again now
+끝내기	Quit
+NoVRC 를 끝내면 VRChat 을 막지 않습니다. 끝낼까요?	If you quit NoVRC, VRChat will not be blocked. Quit?
+NoVRC 끝내기	Quit NoVRC
+{0} 까지 VRChat 을 막지 않습니다	VRChat is not blocked until {0}
+알림 영역에서 계속 VRChat 을 막습니다. 끝내려면 아이콘을 오른쪽 클릭하세요.	NoVRC keeps blocking VRChat from the notification area. Right-click the icon to quit.
+VRChat 차단	VRChat blocking
+가드가 꺼져 있습니다. 지금은 VRChat 을 막지 않습니다.	The guard is off. VRChat is not blocked right now.
+잠시 허용 중입니다 — {0} 에 저절로 다시 막습니다.	Paused — blocking resumes automatically at {0}.
+차단 시간표 밖이라 지금은 막지 않습니다. 시간표 안이 되면 저절로 막습니다.	Outside the block schedule, so nothing is blocked now. Blocking starts automatically inside the schedule.
+가드가 켜져 있습니다. VRChat 이 켜지면 바로 끄고, 설치되면 지웁니다.	The guard is on. VRChat is closed as soon as it starts and removed when installed.
+○ 가드 꺼짐	○ Guard off
+⏸ 잠시 허용 중	⏸ Paused
+◔ 시간표 밖	◔ Outside schedule
+● 가드 켜짐	● Guard on
+다른 게임 · 안티치트 · 백신과 충돌하지 않게, 드라이버나 주입 없이 일반 권한으로만 동작합니다.	Runs with normal rights only — no drivers or injection — so it does not clash with other games, anti-cheat or antivirus.
+VRChat 막기 (켜지면 끄기)	Block VRChat (close it when it starts)
+가드를 끄면 VRChat 을 막지 않습니다. 끌까요?	With the guard off, VRChat is not blocked. Turn it off?
+끄기	Turn off
+가드 끄기	Turn off the guard
+VRChat 이 설치되면 바로 지우기	Remove VRChat as soon as it is installed
+설치 감시 끄기	Turn off install watch
+설치 감시	Install watch
+{0} 까지	until {0}
+동안 막지 않기	without blocking
+바꾸기	Change
+차단 시간표	Block schedule
+늘 막음	Always blocking
+VR · 애드온 · 제작 도구 — {0}/{1} 묶음 막는 중	VR · add-ons · creator tools — blocking {0}/{1} groups
+고르기	Choose
+함께 막기	Also block
+⚠ {0} 은(는) 서비스로 돌아 관리자 권한 없이는 완전히 막을 수 없습니다 — 설정에서 '관리자 모드'를 켜세요.	⚠ {0} runs as a service and cannot be fully blocked without administrator rights — turn on 'Admin mode' in Settings.
+지금 상태	Right now
+실행 중인 VRChat	Running VRChat
+설치된 VRChat	Installed VRChat
+{0}곳 — {1}	{0} places — {1}
+지금까지	So far
+끈 횟수 {0} · 지운 곳 {1}	Closed {0} times · removed {1} places
+마지막 설치	Last install
+마지막 실행	Last run
+Steam 누적 플레이	Total Steam playtime
+{0}시간 {1}분	{0} h {1} min
+VRChat 없이	Without VRChat
+{0}일째	day {0}
+마지막 실행 이후	since the last run
+NoVRC 를 처음 켠 뒤	since NoVRC first started
+최근	Latest
+지금 끄고 지우기	Close and remove now
+끈 프로그램 {0}개 · 지운 곳 {1}곳 ({2})	Closed {0} programs · removed {1} places ({2})
+지우지 못한 곳 (VRChat 이 아직 닫히는 중이면 잠시 뒤 가드가 다시 지웁니다):	Could not remove (if VRChat is still closing, the guard will retry shortly):
+완전 삭제 화면으로	Go to full removal
+VRChat 완전 삭제	Remove VRChat completely
+게임 · 캐시 · 로그 · 설정 · vrchat:// 연결 · 바로 가기 · 제작 도구까지 지웁니다. 다른 게임도 쓰는 EasyAntiCheat · Steam · SteamVR 은 건드리지 않습니다.	Removes the game, cache, logs, settings, vrchat:// link, shortcuts and creator tools. EasyAntiCheat, Steam and SteamVR, which other games use too, are left alone.
+무엇을 지울까요	What to remove
+VRChat 에서 찍은 사진도 지우기 (사진\\VRChat)	Also remove photos taken in VRChat (Pictures\\VRChat)
+제작 도구도 지우기 (VRChat Creator Companion · ALCOM · Unity)	Also remove creator tools (VRChat Creator Companion · ALCOM · Unity)
+VRChat 애드온도 지우기 (VRCFaceTracking · SlimeVR · VRCX …)	Also remove VRChat add-ons (VRCFaceTracking · SlimeVR · VRCX …)
+VR 실행 프로그램도 지우기 (SteamVR · Meta · VIVE · PICO · Virtual Desktop …)	Also remove VR runtimes (SteamVR · Meta · VIVE · PICO · Virtual Desktop …)
+애드온 · 제작 도구 · VR 프로그램은 'VR · 애드온 · 도구' 화면에서 하나씩 지울 수도 있습니다. 모든 사용자용으로 설치된 프로그램은 지울 때 관리자 권한을 묻습니다.	Add-ons, creator tools and VR programs can also be removed one by one in 'VR · Add-ons · Tools'. Programs installed for all users ask for administrator rights.
+찾은 것	Found
+VRChat 흔적이 없습니다.	No traces of VRChat.
+* 관리자 권한이 있어야 지울 수 있습니다.	* Needs administrator rights to remove.
+함께 지울 프로그램: 	Programs removed too:
+{0}곳을 지웁니다{1}. 되돌릴 수 없습니다.	Removing {0} places{1}. This cannot be undone.
+ (사진 포함)	 (including photos)
+지웠습니다: {0}곳 · {1}	Removed: {0} places · {1}
+지우지 못한 곳:	Could not remove:
+남은 것은 관리자 권한이 필요합니다. 관리자 권한으로 남은 것을 지울까요?	The rest needs administrator rights. Remove it as administrator?
+관리자로 지우기	Remove as administrator
+Steam 라이브러리 열기	Open Steam library
+Steam 이 켜져 있으면 목록에 VRChat 이 잠깐 남아 보일 수 있습니다 — Steam 을 다시 켜면 '설치 안 됨'으로 바뀝니다.	While Steam is running, VRChat may still show in the list for a while — restart Steam and it shows as 'not installed'.
+Windows 에 로그인하면 알림 영역에서 시작 (권장)	Start in the notification area when you sign in to Windows (recommended)
+자동 시작 끄기	Turn off auto-start
+관리자 모드 — 로그인할 때 관리자 권한으로 시작 (서비스로 도는 VR 프로그램까지 막기)	Admin mode — start with administrator rights at sign-in (also blocks VR programs that run as services)
+관리자 모드를 켜지 못했습니다 (권한을 허용하지 않음)	Could not turn on admin mode (rights were not allowed)
+관리자 모드를 켰습니다. 지금 관리자 권한으로 다시 시작할까요?	Admin mode is on. Restart with administrator rights now?
+다시 시작	Restart
+다음 로그인 때	At next sign-in
+관리자 모드 끄기	Turn off admin mode
+관리자 모드를 끄지 못했습니다 (권한을 허용하지 않음)	Could not turn off admin mode (rights were not allowed)
+관리자 모드를 껐습니다. NoVRC 가 멈춰 둔 서비스는 원래대로 되돌렸고, 다음 로그인부터 일반 권한으로 시작합니다.	Admin mode is off. Services NoVRC had stopped were restored, and it starts with normal rights from the next sign-in.
+지금 관리자 권한으로 실행 중입니다.	Running with administrator rights now.
+Meta Horizon Link · Virtual Desktop 처럼 서비스로 도는 프로그램은 관리자 권한이 있어야 멈출 수 있습니다. 서비스 · 드라이버를 설치하지 않고 작업 스케줄러만 씁니다.	Programs that run as services, like Meta Horizon Link or Virtual Desktop, need administrator rights to stop. Only Task Scheduler is used — no services or drivers are installed.
+VRChat 을 끄거나 지우면 알림 띄우기	Notify when VRChat is closed or removed
+NoVRC 가 찾을 수 있는 프로그램입니다. 막기를 켠 프로그램은 켜지면 끄고, '설치되면 지우기'가 켜져 있으면 설치되었을 때 지웁니다.	Programs NoVRC can find. Blocked programs are closed when they start, and removed when installed if 'Remove when installed' is on.
+서비스로 도는 프로그램이 있습니다. 완전히 막으려면 설정에서 '관리자 모드'를 켜세요.	Some programs run as services. To block them fully, turn on 'Admin mode' in Settings.
+설정 열기	Open Settings
+막으면 VRChat 말고 다른 VR 게임 · 앱도 쓰지 못합니다.	Blocking these also stops other VR games and apps, not just VRChat.
+막으면 VRChat 말고 다른 Unity 작업도 막힙니다.	Blocking these also stops other Unity work, not just VRChat.
+VRChat 과 함께 쓰는 도구입니다.	Tools used together with VRChat.
+이 묶음 막기	Block this group
+묶음 막기 풀기	Unblock a group
+묶음	Group
+막기	Block
+앱 막기 풀기	Unblock an app
+실행 중	running
+지우기	Remove
+{0} 을(를) 지웁니다 — 제거 프로그램 · 설치 폴더 · 설정까지. 되돌릴 수 없습니다.	Removing {0} — uninstaller, install folder and settings. This cannot be undone.
+{0}: 지운 것 {1}개 · {2}	{0}: removed {1} items · {2}
+남은 것:	Left over:
+명령줄	Command line
+잠금 비밀번호	Lock PIN
+가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 끝내기에 비밀번호를 묻습니다.	Asks for a PIN to turn off the guard, unblock, pause, change the schedule or quit.
+켜짐	On
+꺼짐	Off
+꺼짐 — 누구나 가드를 끌 수 있습니다	Off — anyone can turn off the guard
+새 잠금 비밀번호 (4자 이상)	New lock PIN (4 or more characters)
+비밀번호는 4자 이상이어야 합니다.	The PIN must be at least 4 characters.
+한 번 더 넣으세요	Enter it once more
+두 비밀번호가 다릅니다.	The two PINs do not match.
+비밀번호 정하기	Set a PIN
+잠금 비밀번호를 정함	Lock PIN set
+잠금 비밀번호를 정했습니다.	The lock PIN is set.
+비밀번호 바꾸기	Change the PIN
+잠금 비밀번호를 바꿈	Lock PIN changed
+잠금 비밀번호를 바꿨습니다.	The lock PIN was changed.
+없애기	Remove
+비밀번호 없애기	Remove the PIN
+잠금 비밀번호를 없앰	Lock PIN removed
+5번 틀리면 1분 동안 잠깁니다. 명령줄은 --pin <비밀번호> 로 넣거나 물어볼 때 넣습니다.\n잊었을 때는 설정 폴더의 settings.json 에서 pin.hash 를 지우면 풀립니다 — NoVRC 는 일반 사용자 권한으로만 돌아 설정 파일을 직접 고치는 것까지는 막지 못합니다.	5 wrong tries lock it for 1 minute. On the command line, pass --pin <PIN> or type it when asked.\nIf you forget it, delete pin.hash from settings.json in the settings folder — NoVRC runs with normal user rights only, so it cannot stop direct edits to its settings file.
+고른 요일 · 시간에만 VRChat 을 막습니다. 끄면 늘 막습니다.	Blocks VRChat only on the chosen days and hours. When off, it always blocks.
+정한 요일 · 시간에만 막기	Block only on set days and hours
+월	Mon
+화	Tue
+수	Wed
+목	Thu
+금	Fri
+토	Sat
+일	Sun
+요일	Days
+시간	Hours
+저장	Save
+지금: 	Now:
+차단 시간표 바꾸기	Change the block schedule
+차단 시간표: 	Block schedule:
+시작과 끝이 같으면 하루 종일, 시작이 끝보다 늦으면 자정을 넘깁니다 (예: 22:00 ~ 07:00). 시간표 밖에서는 VRChat 을 막지 않습니다.	Same start and end means all day; a start later than the end runs past midnight (e.g. 22:00 ~ 07:00). Outside the schedule VRChat is not blocked.
+활동 기록	Activity log
+NoVRC 가 끄고 · 지우고 · 멈춘 일과 가드 · 잠시 허용 같은 바뀜을 남깁니다.	Records what NoVRC closed, removed and stopped, and changes such as the guard or pauses.
+요약	Summary
+막은 시도	Blocked attempts
+오늘 {0} · 최근 7일 {1} · 모두 {2}	Today {0} · last 7 days {1} · total {2}
+지운 일	Removals
+최근 7일 {0} · 모두 {1}	Last 7 days {0} · total {1}
+최근 7일	Last 7 days
+가장 잦은 시간	Busiest hour
+{0}시대 ({1}번)	{0}:00 hour ({1} times)
+최근 기록	Recent activity
+최근 80개 · 모두 {0}개	Latest 80 of {0}
+아직 기록이 없습니다.	No activity yet.
+CSV 로 내보내기	Export as CSV
+{0}개를 내보냈습니다.	Exported {0} entries.
+기록 지우기	Clear activity
+활동 기록을 모두 지웁니다. 되돌릴 수 없습니다.	Clears the whole activity log. This cannot be undone.
+새로 시험 중인 기능입니다. 모두 기본으로 꺼져 있습니다.	Features still being tested. All are off by default.
+⚠ 주의	⚠ Caution
+실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요.	Experimental features may be unstable, or change or disappear without notice. Turn them off if something goes wrong.
+실험 기능	Experimental features
+🧪 자기 보호	🧪 Self-protection
+자기 보호 끄기	Turn off self-protection
+NoVRC 가 작업 관리자 등으로 강제로 꺼지면 몇 초 뒤 알림 영역에서 다시 켭니다. 작은 지킴이 프로세스(NoVRC --watchdog)가 함께 돕니다.	If NoVRC is force-closed (e.g. from Task Manager), it starts again in the notification area a few seconds later. A small watchdog process (NoVRC --watchdog) runs alongside.
+🧪 VRChat 웹 페이지 탭 닫기	🧪 Close VRChat web page tabs
+웹 페이지 탭 닫기 끄기	Turn off closing web page tabs
+앞에 있는 브라우저 창 제목에 VRChat 이 들어 있으면 그 탭을 닫습니다 (Ctrl+W). VRChat 이야기를 하는 다른 페이지도 닫힐 수 있습니다.	When the browser window in front has VRChat in its title, that tab is closed (Ctrl+W). Other pages that mention VRChat may be closed too.
+🧪 잠금 기간	🧪 Lock period
+잠금 기간 끄기	Turn off the lock period
+{0}일	{0} days
+얼마 동안 잠글까요?	Lock for how long?
+{0} 동안 가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 비밀번호 바꾸기 · 끝내기를 할 수 없습니다. 잠금 비밀번호로도 풀 수 없고, 기간이 끝나야 풀립니다. 켤까요?	For {0} you cannot turn off the guard, unblock, pause, change the schedule, change the PIN or quit. The lock PIN cannot undo it — it only ends when the period is over. Turn it on?
+잠그기	Lock
+잠금 기간 켜기	Turn on the lock period
+{0} 까지 잠겨 있습니다.	Locked until {0}.
+정한 날까지 막기를 약하게 하는 모든 일을 막습니다 (스스로 다짐할 때). 일반 권한 앱이라 NoVRC 를 지우는 것까지는 막지 못합니다.	Until the set date, everything that weakens blocking is refused (for a personal commitment). As a normal-rights app it cannot stop NoVRC itself from being uninstalled.
+🧪 하루 허용 시간	🧪 Daily allowance
+하루 허용 시간 켜기	Turn on the daily allowance
+허용 시간 늘리기	Increase the allowance
+하루에	Per day
+오늘 남은 시간 {0}분	{0} min left today
+VRChat 을 하루 정한 시간까지만 허용하고, 다 쓰면 끕니다 (5분 남으면 알림). 켜 둔 동안에는 VRChat 설치본을 지우지 않습니다. VR · 애드온 · 도구 막기는 그대로입니다.	Allows VRChat only up to the set time each day and closes it when used up (notice at 5 minutes left). While on, VRChat installs are not removed. Blocking of VR · add-ons · tools stays as is.
+VRChat 차단 — 켜면 끄고, 설치되면 지우고, 완전히 삭제	Blocks VRChat — closes it, removes installs, wipes it completely
+가드: {0} · 설치되면 지우기: {1} · 관리자 모드: {2}	Guard: {0} · remove when installed: {1} · admin mode: {2}
+실행 중인 VRChat: 없음	Running VRChat: none
+실행 중인 VRChat: 	Running VRChat:
+설치된 VRChat: 없음	Installed VRChat: none
+설치된 VRChat: {0}곳	Installed VRChat: {0} places
+마지막 설치: 	Last install:
+마지막 실행: 	Last run:
+Steam 누적 플레이: {0}시간 {1}분	Total Steam playtime: {0} h {1} min
+지금까지 끈 횟수 {0} · 지운 곳 {1}	So far closed {0} times · removed {1} places
+잠시 허용 중: {0} 까지	Paused until {0}
+잠금 비밀번호: 켜짐	Lock PIN: on
+잠금 기간: {0} 까지	Lock period: until {0}
+VRChat 흔적이 없습니다	No traces of VRChat
+{0}곳 · * = 관리자 권한 필요	{0} places · * = needs administrator rights
+실행 중인 VRChat 이 없습니다	VRChat is not running
+{0}개를 껐습니다	Closed {0}
+위 {0}곳을 지웁니다. 되돌릴 수 없습니다. 계속할까요?	Removing the {0} places above. This cannot be undone. Continue?
+남은 항목은 관리자 터미널에서 다시 실행하세요	Run again from an administrator terminal for the rest
+막지 않음	not blocked
+■ = 막는 중 · 바꾸기: novrc block <id|vr|addon|tools> on|off	■ = blocked · change: novrc block <id|vr|addon|tools> on|off
+막음	blocked
+모르는 이름입니다 — novrc apps 로 목록 보기	Unknown name — see the list with novrc apps
+가드를 켰습니다	Guard turned on
+가드를 껐습니다	Guard turned off
+novrc pause <분 (1~1440)>	novrc pause <minutes (1~1440)>
+{0} 까지 VRChat 을 막지 않습니다 (그 뒤 저절로 다시 막음)	VRChat is not blocked until {0} (blocking resumes automatically)
+다시 막습니다	Blocking again
+기록이 없습니다	No activity
+가드 · 실행 · 설치 상태	Guard, running and install status
+VRChat 이 남긴 것 모두 보기	Show everything VRChat left behind
+켜져 있는 VRChat 끄기	Close running VRChat
+찾을 수 있는 VR · 애드온 · 제작 도구와 상태	VR programs, add-ons and creator tools NoVRC can find, with status
+앱 · 묶음 막기 켜기 · 끄기	Turn blocking of an app or group on/off
+완전 삭제 (애드온 · 제작 도구 포함, --vr: VR 프로그램도)	Full removal (with add-ons and creator tools; --vr: VR programs too)
+가드 켜기 · 끄기 (NoVRC 를 다시 켜면 적용)	Turn the guard on/off
+잠시 허용 (정한 시간 뒤 저절로 다시 막음) · 바로 다시 막기	Pause (blocking resumes automatically) · block again now
+활동 기록 보기 (최근 것부터)	Show the activity log (newest first)
+잠금 비밀번호를 정했으면 끄기 · 풀기 · 잠시 허용에 --pin <비밀번호> (없으면 물어봄)	With a lock PIN set, add --pin <PIN> to turn off, unblock or pause (asked if missing)
+비밀번호를 여러 번 틀렸습니다. {0}초 뒤에 다시 해 보세요.	Too many wrong PINs. Try again in {0} seconds.
+잠금 비밀번호 5번 틀림	Lock PIN wrong 5 times
+비밀번호를 5번 틀려 1분 동안 잠갔습니다.	Wrong PIN 5 times — locked for 1 minute.
+비밀번호가 틀렸습니다.	Wrong PIN.
+잠금 기간이라 바꿀 수 없습니다 — {0} 까지 (실험실 › 잠금 기간)	Cannot change this during the lock period — until {0} (Labs › Lock period)
+{0} — 잠금 비밀번호를 넣으세요.	{0} — enter the lock PIN.
+잠금 비밀번호가 필요합니다 (--pin <비밀번호>)	The lock PIN is required (--pin <PIN>)
+잠금 비밀번호: 	Lock PIN:
+{0}분 동안 잠시 허용	Paused for {0} min
+잠시 허용을 끝내고 다시 막음	Pause ended, blocking again
+{0}시간	{0} h
+{0}분	{0} min
+매일	Every day
+평일	Weekdays
+주말	Weekends
+하루 종일	all day
+요일을 고르지 않아 막지 않음	No days chosen, so nothing is blocked
+Steam 설치 기록 (이게 없으면 Steam 이 '설치 안 됨'으로 봄)	Steam install record (without it Steam sees 'not installed')
+Meta(Oculus) 설치 폴더	Meta (Oculus) install folder
+Meta(Oculus) 설치 기록	Meta (Oculus) install record
+설치 폴더 (vrchat:// 연결이 가리키는 곳)	Install folder (where the vrchat:// link points)
+Steam 계정별 VRChat 설정	VRChat settings per Steam account
+임시 파일	Temporary files
+VRChat Creator Companion 데이터	VRChat Creator Companion data
+'{0}' 제거 목록 항목	'{0}' uninstall list entry
+바로 가기	Shortcut
+시작 메뉴 폴더	Start menu folder
+VRChat 에서 찍은 사진	Photos taken in VRChat
+보호된 폴더라 지우지 않았습니다	Protected folder — not removed
+일부 파일이 사용 중입니다	Some files are in use
+권한 없음	Access denied
+게임	Game
+기록 · 설정	Logs · settings
+제작 도구	Creator tools
+사진	Photos
+VRChat 캐시 · 로그 · 설정 (LocalLow)	VRChat cache · logs · settings (LocalLow)
+VRChat 설정 (레지스트리)	VRChat settings (registry)
+vrchat:// 링크 연결	vrchat:// link handler
+Steam 의 VR 실행 환경 — 다른 Steam VR 게임도 쓰지 못합니다	Steam's VR runtime — other Steam VR games stop working too
+Unity 에디터 전부 — VRChat 말고 다른 Unity 작업도 막힙니다	All Unity editors — other Unity work is blocked too, not just VRChat
+서비스로 돕니다 — 막으려면 관리자 모드	Runs as a service — needs admin mode to block

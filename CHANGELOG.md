@@ -1,5 +1,25 @@
 # 변경 기록
 
+## 1.2.0 — 2026-12-18
+- 잠금 비밀번호: 가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 끝내기 · 기록 지우기에 비밀번호를 물음 (PBKDF2 로만 저장, 5번 틀리면 1분 잠김, 명령줄은 --pin)
+- 잠시 허용: 15분 · 30분 · 1시간 · 2시간 동안 막지 않고, 시간이 지나면 저절로 다시 막음 (상태 화면 · 알림 영역 메뉴 · novrc pause <분> / resume)
+- 차단 시간표: 고른 요일 · 시간에만 막기 (자정을 넘기는 시간 가능, 기본은 늘 막음)
+- 활동 기록 화면: 끄고 · 지우고 · 멈춘 일과 가드 · 잠시 허용 바뀜을 남김, 오늘 · 7일 요약 · 요일별 · 가장 잦은 시간, CSV 내보내기 (novrc log)
+- 상태 화면에 'VRChat 없이 N일째'
+- 영어 화면 완성: 지금까지 한국어로만 나오던 NoVRC 화면 · 명령줄 문구를 모두 영어로
+- 실험실 (기본 꺼짐, 불안정할 수 있음): 🧪 자기 보호(강제로 꺼지면 다시 켬) · 🧪 VRChat 웹 페이지 탭 닫기 · 🧪 잠금 기간(정한 날까지 막기를 약하게 하는 일을 모두 막음) · 🧪 하루 허용 시간
+
+---
+
+## 1.2.0 — 2026-12-18 (English)
+- Lock PIN: asks for a PIN to turn off the guard, unblock, pause, change the schedule, quit or clear the log (stored as PBKDF2 only, 1-minute lock after 5 wrong tries, --pin on the command line)
+- Pause: stop blocking for 15 min · 30 min · 1 h · 2 h, then block again automatically (Status page, tray menu, novrc pause <min> / resume)
+- Block schedule: block only on chosen days and hours (can run past midnight; default is always)
+- Activity page: logs what was closed, removed and stopped plus guard and pause changes, with today / 7-day summary, per-day counts, busiest hour and CSV export (novrc log)
+- "Without VRChat: day N" on the Status page
+- Full English UI: every NoVRC screen and command-line message that was Korean-only is now translated
+- Labs (off by default, may be unstable): 🧪 Self-protection (restarts when force-closed) · 🧪 Close VRChat web page tabs · 🧪 Lock period (refuses everything that weakens blocking until a set date) · 🧪 Daily allowance
+
 ## 1.1.2 — 2026-12-18
 - 고침: 다른 프로세스(명령 줄 · 관리자로 다시 실행 등)가 바꾼 설정을 켜져 있는 앱이 몰랐고, 나중에 저장하면서 그 값을 덮어쓰던 문제 (설정 파일이 바뀌면 다시 읽고, 저장 직전에도 다시 읽음)
 

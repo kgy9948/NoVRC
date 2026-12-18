@@ -29,6 +29,7 @@ namespace NoVRC
                 if (args[1] == "on") return AdminMode.Create() ? 0 : 1;
                 Apps.RestoreServices(); return AdminMode.Delete() ? 0 : 1;
             }
+            if (args.Length >= 2 && args[0] == "--watchdog") return int.TryParse(args[1], out var wp) ? Labs.RunWatchdog(wp) : 2;
             if (args.Length >= 1 && args[0] == "--cleanup")
             {
                 // NoVRC 를 지울 때: 꺼 둔 서비스를 원래대로 (관리자 권한이 필요하면 한 번 묻는다)
@@ -38,8 +39,10 @@ namespace NoVRC
             if (!Kit.SingleInstance()) return 0;
             StartHidden = args.Contains("--tray");
             if (!Kit.GetBool("firstRun.done", false)) { Kit.Set("firstRun.done", true); MainForm.AutoRun = true; }
+            if (Protect.At("firstRun.at") == null) Protect.SetAt("firstRun.at", DateTime.Now);
             Guard.Start();
             Kit.RunGui(() => new MainForm());
+            Labs.MarkCleanExit();
             Guard.Stop();
             return 0;
         }
@@ -68,6 +71,10 @@ namespace NoVRC
                         Cli.Out(I18n.T("마지막 실행: ") + History.When(h.Run) + (h.Run != null ? "  · " + h.RunFrom : ""));
                         if (h.PlayMinutes > 0) Cli.Out(I18n.F("Steam 누적 플레이: {0}시간 {1}분", h.PlayMinutes / 60, h.PlayMinutes % 60));
                         Cli.Out(I18n.F("지금까지 끈 횟수 {0} · 지운 곳 {1}", Guard.Kills, Guard.Deletes));
+                        if (Protect.Paused) Cli.Out(I18n.F("잠시 허용 중: {0} 까지", Protect.PauseUntil.Value.ToString("HH:mm")));
+                        Cli.Out(I18n.T("차단 시간표: ") + Protect.SchedText());
+                        if (Protect.HasPin) Cli.Out(I18n.T("잠금 비밀번호: 켜짐"));
+                        if (Labs.LockActive) Cli.Out(I18n.F("잠금 기간: {0} 까지", Labs.LockUntil.Value.ToString("yyyy-MM-dd HH:mm")));
                         return 0;
                     }
                     case "scan":
@@ -123,6 +130,7 @@ namespace NoVRC
                     {
                         if (a.Count < 2 || a[1] != "on" && a[1] != "off") { Cli.Err("novrc block <id|vr|addon|tools> on|off"); return 2; }
                         bool on = a[1] == "on";
+                        if (!on && !Protect.CliAllow(argv)) return 3;
                         var g = a[0].ToLowerInvariant() == "vr" ? Group.VR : a[0].ToLowerInvariant() == "addon" ? Group.Addon : a[0].ToLowerInvariant() == "tools" ? (Group?)Group.Tools : null;
                         if (g != null) { Apps.SetGroup(g.Value, on); Cli.Out(Apps.GroupName(g.Value) + ": " + (on ? I18n.T("막음") : I18n.T("막지 않음"))); return 0; }
                         var app = Apps.Get(a[0]);
@@ -131,7 +139,26 @@ namespace NoVRC
                     }
                     case "guard":
                         if (a.Count == 0 || a[0] != "on" && a[0] != "off") { Cli.Err("novrc guard on|off"); return 2; }
+                        if (a[0] == "off" && !Protect.CliAllow(argv)) return 3;
                         Guard.On = a[0] == "on"; Cli.Out(Guard.On ? "가드를 켰습니다" : "가드를 껐습니다"); return 0;
+                    case "pause":
+                    {
+                        if (a.Count == 0 || !int.TryParse(a[0], out int min) || min < 1 || min > 24 * 60) { Cli.Err("novrc pause <분 (1~1440)>"); return 2; }
+                        if (!Protect.CliAllow(argv)) return 3;
+                        Protect.Pause(min);
+                        Cli.Out(I18n.F("{0} 까지 VRChat 을 막지 않습니다 (그 뒤 저절로 다시 막음)", Protect.PauseUntil.Value.ToString("HH:mm")));
+                        return 0;
+                    }
+                    case "resume":
+                        Protect.Resume(); Cli.Out("다시 막습니다"); return 0;
+                    case "log":
+                    {
+                        int n = a.Count > 0 && int.TryParse(a[0], out int nn) ? Math.Max(1, nn) : 30;
+                        var list = Activity.Read();
+                        foreach (var e in list.Take(n)) Cli.Out(e.At.ToString("yyyy-MM-dd HH:mm:ss") + "  [" + Activity.KindName(e.Kind) + "] " + I18n.T(e.Text));
+                        if (list.Count == 0) Cli.Out("기록이 없습니다");
+                        return 0;
+                    }
                     case "selftest": return SelfTest.Run();
                     default:
                         Cli.Out("NoVRC " + Kit.Version + " — " + I18n.T(Kit.Meta.DescKo));
@@ -142,6 +169,9 @@ namespace NoVRC
                         Cli.Out("  novrc block <id|vr|addon|tools> on|off  " + I18n.T("앱 · 묶음 막기 켜기 · 끄기"));
                         Cli.Out("  novrc remove [--game] [--photos] [--vr] [--no-addons] [--no-tools] [--yes]  " + I18n.T("완전 삭제 (애드온 · 제작 도구 포함, --vr: VR 프로그램도)"));
                         Cli.Out("  novrc guard on|off            " + I18n.T("가드 켜기 · 끄기 (NoVRC 를 다시 켜면 적용)"));
+                        Cli.Out("  novrc pause <분> · resume     " + I18n.T("잠시 허용 (정한 시간 뒤 저절로 다시 막음) · 바로 다시 막기"));
+                        Cli.Out("  novrc log [개수]              " + I18n.T("활동 기록 보기 (최근 것부터)"));
+                        Cli.Out("  " + I18n.T("잠금 비밀번호를 정했으면 끄기 · 풀기 · 잠시 허용에 --pin <비밀번호> (없으면 물어봄)"));
                         return cmd == "help" ? 0 : 2;
                 }
             }

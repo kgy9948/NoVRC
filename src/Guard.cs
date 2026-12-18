@@ -21,7 +21,7 @@ namespace NoVRC
     /// </summary>
     public static class Guard
     {
-        public static bool On { get => Kit.GetBool("guard", true); set { Kit.Set("guard", value); } }
+        public static bool On { get => Kit.GetBool("guard", true); set { if (value != On) Activity.Add("guard", value ? "가드를 켬" : "가드를 끔"); Kit.Set("guard", value); } }
         public static bool AutoDelete { get => Kit.GetBool("autoDelete", true); set => Kit.Set("autoDelete", value); }
         public static bool Notify { get => Kit.GetBool("notify", true); set => Kit.Set("notify", value); }
 
@@ -65,25 +65,37 @@ namespace NoVRC
             _m = Apps.BuildMatcher(Apps.Blocked, f);
         }
 
+        /// <summary>지금 실제로 막는 중인지 (가드 켜짐 + 잠시 허용 아님 + 시간표 안)</summary>
+        public static bool Active => On && Protect.Blocking;
+        static bool _wasPaused;
+
         static void Loop()
         {
             while (!_stop)
             {
                 try
                 {
-                    if (On)
+                    bool paused = On && Protect.Paused;
+                    if (_wasPaused && !paused && On) { Protect.Resume(); Say(I18n.T("잠시 허용이 끝나 다시 막습니다")); }
+                    _wasPaused = paused;
+                    if (Active)
                     {
                         if (_tick % 10 == 0) { Refresh(_tick % 600 == 0); ServicesTick(); }
-                        KillAll(true);
+                        // 실험실 › 하루 허용 시간: 남아 있으면 VRChat 본체는 두고 VR · 애드온 · 도구만 막음
+                        bool allowGame = Labs.Allowance && Labs.AllowanceTick(Running(false).Count > 0);
+                        KillAll(true, !allowGame);
                         if (_tick % 60 == 0) try { History.Read(); } catch { }
-                        if (_tick % 10 == 0) { LastScan = DateTime.Now; if (AutoDelete) Sweep(); }
+                        if (_tick % 10 == 0) { LastScan = DateTime.Now; if (AutoDelete) Sweep(!Labs.Allowance); }
+                        if (_tick % 2 == 0) Labs.WebCloseTick();
                     }
                     else if (_tick % 30 == 0 && Kit.IsAdmin && Apps.Saved().Count > 0) Apps.RestoreServices();
+                    if (_tick % 10 == 0) { Labs.WatchdogTick(); Labs.TidyLock(); }
                 }
                 catch (Exception ex) { Kit.Log("가드: " + ex.Message); }
                 _tick++;
                 Thread.Sleep(1000);
             }
+            try { Labs.Flush(); } catch { }
             _t = null;
         }
 
@@ -93,21 +105,21 @@ namespace NoVRC
             var blocked = _found.Where(f => Apps.Blocked.Contains(f.App)).ToList();
             if (!Kit.IsAdmin) { NeedAdmin = blocked.Where(f => f.Services.Count > 0).Select(f => f.App.Name).ToList(); return; }
             NeedAdmin = new List<string>();
-            foreach (var f in blocked) if (Apps.BlockServices(f) > 0) Say(I18n.F("{0} 의 서비스를 멈췄습니다", f.App.Name));
+            foreach (var f in blocked) if (Apps.BlockServices(f) > 0) { Say(I18n.F("{0} 의 서비스를 멈췄습니다", f.App.Name)); Activity.Add("service", string.Format("{0} 의 서비스를 멈췄습니다", f.App.Name)); }
             var keep = new HashSet<string>(blocked.SelectMany(f => f.Services), StringComparer.OrdinalIgnoreCase);
             Apps.RestoreServices(s => keep.Contains(s));
         }
 
         /// <summary>설치본이 보이면 지운다 (잠겨 있으면 다음 바퀴에 다시)</summary>
-        public static Targets.Result Sweep()
+        public static Targets.Result Sweep(bool game = true)
         {
             var total = new Targets.Result();
-            var found = Targets.Game().Where(x => x.Exists).ToList();
+            var found = game ? Targets.Game().Where(x => x.Exists).ToList() : new List<Target>();
             if (found.Count > 0)
             {
                 KillAll(true);
                 var r = Targets.Remove(found);
-                if (r.Removed > 0) { Deletes += r.Removed; Say(I18n.F("VRChat 설치 파일을 지웠습니다 ({0}곳, {1})", r.Removed, Fs.Size(r.Bytes))); }
+                if (r.Removed > 0) { Deletes += r.Removed; Say(I18n.F("VRChat 설치 파일을 지웠습니다 ({0}곳, {1})", r.Removed, Fs.Size(r.Bytes))); Activity.Add("delete", string.Format("VRChat 설치 파일을 지웠습니다 ({0}곳, {1})", r.Removed, Fs.Size(r.Bytes))); }
                 total = r;
             }
             // VR · 애드온 · 제작 도구: Steam 파일은 바로, 제거 프로그램 · Store 앱은 6시간에 한 번 (관리자 권한이 필요하면 알림만)
@@ -117,7 +129,7 @@ namespace NoVRC
                 if (steam.Count > 0)
                 {
                     var r = Targets.Remove(steam);
-                    if (r.Removed > 0) { Deletes += r.Removed; total.Removed += r.Removed; Say(I18n.F("{0} 을(를) 지웠습니다 ({1})", f.App.Name, Fs.Size(r.Bytes))); }
+                    if (r.Removed > 0) { Deletes += r.Removed; total.Removed += r.Removed; Say(I18n.F("{0} 을(를) 지웠습니다 ({1})", f.App.Name, Fs.Size(r.Bytes))); Activity.Add("delete", string.Format("{0} 을(를) 지웠습니다 ({1})", f.App.Name, Fs.Size(r.Bytes))); }
                 }
                 if (f.Uninstallers.Count == 0 && !f.Appx) continue;
                 var key = "uninst." + f.App.Id;
@@ -126,13 +138,13 @@ namespace NoVRC
                 Kit.Set(key, (double)DateTime.UtcNow.ToFileTimeUtc());
                 if (!Kit.IsAdmin && f.Uninstallers.Any(u => u.Machine)) { Say(I18n.F("{0} 이(가) 설치되어 있습니다 — 지우려면 관리자 모드를 켜거나 'VR · 애드온 · 도구'에서 지우세요", f.App.Name)); continue; }
                 var o = Apps.Remove(f, false, false);
-                if (o.Done > 0) { Deletes += o.Done; total.Removed += o.Done; Say(I18n.F("{0} 을(를) 지웠습니다", f.App.Name)); }
+                if (o.Done > 0) { Deletes += o.Done; total.Removed += o.Done; Say(I18n.F("{0} 을(를) 지웠습니다", f.App.Name)); Activity.Add("delete", string.Format("{0} 을(를) 지웠습니다", f.App.Name)); }
                 foreach (var e in o.Failed) Kit.Log("자동 삭제 실패: " + e);
             }
             return total;
         }
 
-        static void Say(string s)
+        internal static void Say(string s)
         {
             LastEvent = DateTime.Now.ToString("HH:mm:ss") + "  " + s;
             Kit.Log(s);
@@ -166,18 +178,19 @@ namespace NoVRC
         static Process[] SafeByName(string n) { try { return Process.GetProcessesByName(n); } catch { return new Process[0]; } }
 
         static readonly HashSet<int> _failed = new HashSet<int>();
-        public static int KillAll(bool apps)
+        /// <summary>game = false 면 VRChat 본체는 두고 VR · 애드온 · 도구만 끈다 (하루 허용 시간)</summary>
+        public static int KillAll(bool apps, bool game = true)
         {
             int n = 0; bool vrc = false;
             var names = new List<string>();
             foreach (var p in Running(apps))
             {
-                if (_failed.Contains(p.Pid)) continue;
+                if (_failed.Contains(p.Pid) || !game && p.App == null) continue;
                 if (Kill(p.Pid)) { n++; Kills++; if (p.App == null) vrc = true; else if (!names.Contains(p.App.Name)) names.Add(p.App.Name); }
                 else { _failed.Add(p.Pid); if (p.App != null && !Kit.IsAdmin && !NeedAdmin.Contains(p.App.Name)) NeedAdmin.Add(p.App.Name); }
             }
-            if (vrc) { History.SawRun(); Say(I18n.T("VRChat 을 껐습니다")); }
-            if (names.Count > 0) Say(I18n.F("{0} 을(를) 껐습니다", string.Join(", ", names)));
+            if (vrc) { History.SawRun(); Say(I18n.T("VRChat 을 껐습니다")); Activity.Add("kill", "VRChat 을 껐습니다"); }
+            if (names.Count > 0) { Say(I18n.F("{0} 을(를) 껐습니다", string.Join(", ", names))); Activity.Add("kill", string.Format("{0} 을(를) 껐습니다", string.Join(", ", names))); }
             if (_failed.Count > 200) _failed.Clear();
             return n;
         }

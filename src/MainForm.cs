@@ -22,6 +22,8 @@ namespace NoVRC
             AddPage("home", "상태", "", BuildHome);
             AddPage("apps", "VR · 애드온 · 도구", "", BuildApps);
             AddPage("remove", "완전 삭제", "", BuildRemove);
+            AddPage("log", "기록", "", BuildLog);
+            AddPage("labs", "실험실", "", BuildLabs);
             AddSettingsPage();
             ExtraSettings = BuildExtraSettings;
             EnsureTray();
@@ -45,13 +47,29 @@ namespace NoVRC
             _tray = new NotifyIcon { Icon = Icon, Text = "NoVRC", Visible = !_demo };
             var m = new ContextMenuStrip();
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
+            var pause = new ToolStripMenuItem(I18n.T("잠시 허용"));
+            foreach (var min in Protect.PauseChoices) { var mm = min; pause.DropDownItems.Add(Protect.Minutes(mm), null, (s, e) => DoPause(Current, mm)); }
+            var resume = new ToolStripMenuItem(I18n.T("지금 다시 막기"), null, (s, e) => { Protect.Resume(); Current?.RefreshPage(); });
+            m.Items.Add(pause); m.Items.Add(resume);
+            m.Opening += (s, e) => { resume.Visible = Protect.Paused; pause.Enabled = Guard.On; };
+            m.Items.Add(new ToolStripSeparator());
             m.Items.Add(I18n.T("끝내기"), null, (s, e) =>
             {
                 if (Guard.On && !Dialogs.Confirm(Current, "NoVRC 를 끝내면 VRChat 을 막지 않습니다. 끝낼까요?", "끝내기")) return;
+                if (Guard.On && !Protect.Allow(Current, "NoVRC 끝내기")) return;
                 _exit = true; _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close();
             });
             _tray.ContextMenuStrip = m;
             _tray.DoubleClick += (s, e) => ShowMain();
+        }
+        /// <summary>잠시 허용 (비밀번호 · 잠금 기간 확인)</summary>
+        static void DoPause(IWin32Window owner, int minutes)
+        {
+            if (!Guard.On) return;
+            if (!Protect.Allow(owner, "잠시 허용")) return;
+            Protect.Pause(minutes);
+            Guard.Say(I18n.F("{0} 까지 VRChat 을 막지 않습니다", Protect.PauseUntil.Value.ToString("HH:mm")));
+            Current?.RefreshPage();
         }
         static void ShowMain() { var f = Current; if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); }
 
@@ -78,20 +96,47 @@ namespace NoVRC
         void BuildHome(FlowLayoutPanel f)
         {
             bool on = _demo || Guard.On;
-            Header(f, "VRChat 차단", on ? "가드가 켜져 있습니다. VRChat 이 켜지면 바로 끄고, 설치되면 지웁니다." : "가드가 꺼져 있습니다. 지금은 VRChat 을 막지 않습니다.");
+            bool paused = !_demo && on && Protect.Paused, outside = !_demo && on && !paused && !Guard.Active;
+            Header(f, "VRChat 차단", !on ? "가드가 꺼져 있습니다. 지금은 VRChat 을 막지 않습니다."
+                : paused ? I18n.F("잠시 허용 중입니다 — {0} 에 저절로 다시 막습니다.", Protect.PauseUntil.Value.ToString("HH:mm"))
+                : outside ? "차단 시간표 밖이라 지금은 막지 않습니다. 시간표 안이 되면 저절로 막습니다."
+                : "가드가 켜져 있습니다. VRChat 이 켜지면 바로 끄고, 설치되면 지웁니다.");
 
-            var g = new TCard(on ? "● 가드 켜짐" : "○ 가드 꺼짐", "다른 게임 · 안티치트 · 백신과 충돌하지 않게, 드라이버나 주입 없이 일반 권한으로만 동작합니다.");
+            var g = new TCard(!on ? "○ 가드 꺼짐" : paused ? "⏸ 잠시 허용 중" : outside ? "◔ 시간표 밖" : "● 가드 켜짐", "다른 게임 · 안티치트 · 백신과 충돌하지 않게, 드라이버나 주입 없이 일반 권한으로만 동작합니다.");
             var sw = new TCheck("VRChat 막기 (켜지면 끄기)") { Checked = on };
             sw.CheckedChanged += (s, e) =>
             {
                 if (_demo) return;
-                if (!sw.Checked && !Dialogs.Confirm(this, "가드를 끄면 VRChat 을 막지 않습니다. 끌까요?", "끄기", "취소", true)) { sw.Checked = true; return; }
+                if (!sw.Checked && (!Dialogs.Confirm(this, "가드를 끄면 VRChat 을 막지 않습니다. 끌까요?", "끄기", "취소", true) || !Protect.Allow(this, "가드 끄기"))) { sw.Checked = true; return; }
                 Guard.On = sw.Checked; RefreshPage();
             };
             Row(g, "가드", sw);
             var del = new TCheck("VRChat 이 설치되면 바로 지우기") { Checked = _demo || Guard.AutoDelete };
-            del.CheckedChanged += (s, e) => { if (!_demo) Guard.AutoDelete = del.Checked; };
+            del.CheckedChanged += (s, e) =>
+            {
+                if (_demo) return;
+                if (!del.Checked && !Protect.Allow(this, "설치 감시 끄기")) { del.Checked = true; return; }
+                Guard.AutoDelete = del.Checked;
+            };
             Row(g, "설치 감시", del);
+            if (on)
+            {
+                Control pz;
+                if (paused)
+                {
+                    var back = Btn("지금 다시 막기", BtnKind.Primary); back.Click += (s, e) => { Protect.Resume(); RefreshPage(); };
+                    pz = L.Row(back, L.Text(I18n.F("{0} 까지", Protect.PauseUntil.Value.ToString("HH:mm")), true));
+                }
+                else
+                {
+                    var btns = Protect.PauseChoices.Select(mn => { var b = Btn(Protect.Minutes(mn)); b.Click += (s, e) => { if (!_demo) DoPause(this, mn); }; return (Control)b; }).ToList();
+                    btns.Add(L.Text("동안 막지 않기", true));
+                    pz = L.Row(btns.ToArray());
+                }
+                Row(g, "잠시 허용", pz);
+                var sc = Btn("바꾸기"); sc.Click += (s, e) => ShowPage("settings");
+                Row(g, "차단 시간표", L.Row(L.Text(_demo ? I18n.T("늘 막음") : Protect.SchedText()), sc));
+            }
             var gall = Enum.GetValues(typeof(Group)).Cast<Group>().ToList();
             var gs = new[] { I18n.F("VR · 애드온 · 제작 도구 — {0}/{1} 묶음 막는 중", gall.Count(x => _demo || Apps.GroupOn(x)), gall.Count) };
             var ga = Btn("고르기"); ga.Click += (s, e) => ShowPage("apps");
@@ -111,6 +156,9 @@ namespace NoVRC
             Row(st, "마지막 설치", L.Text(History.When(h.Install) + (h.Install != null && h.InstallFrom.Length > 0 ? "  · " + h.InstallFrom : "")));
             Row(st, "마지막 실행", L.Text(History.When(h.Run) + (h.Run != null && h.RunFrom.Length > 0 ? "  · " + h.RunFrom : "")));
             if (h.PlayMinutes > 0) Row(st, "Steam 누적 플레이", L.Text(I18n.F("{0}시간 {1}분", h.PlayMinutes / 60, h.PlayMinutes % 60)));
+            var since = h.Run ?? Protect.At("firstRun.at") ?? DateTime.Now;
+            int clean = _demo ? 2 : Math.Max(0, (int)(DateTime.Now - since).TotalDays);
+            Row(st, "VRChat 없이", L.Text(I18n.F("{0}일째", clean) + (h.Run != null || _demo ? "  · " + I18n.T("마지막 실행 이후") : "  · " + I18n.T("NoVRC 를 처음 켠 뒤"))));
             if (!_demo && Guard.LastEvent.Length > 0) Row(st, "최근", L.Text(Guard.LastEvent));
             var now = Btn("지금 끄고 지우기", BtnKind.Primary);
             now.Click += (s, e) =>
@@ -192,7 +240,12 @@ namespace NoVRC
         {
             var c = new TCard("NoVRC");
             var auto = new TCheck("Windows 에 로그인하면 알림 영역에서 시작 (권장)") { Checked = _demo || AutoRun };
-            auto.CheckedChanged += (s, e) => { if (!_demo) AutoRun = auto.Checked; };
+            auto.CheckedChanged += (s, e) =>
+            {
+                if (_demo) return;
+                if (!auto.Checked && !AdminMode.On && !Protect.Allow(this, "자동 시작 끄기")) { auto.Checked = true; return; }
+                AutoRun = auto.Checked;
+            };
             Full(c, auto);
             bool adm = !_demo && AdminMode.On;
             var am = new TCheck("관리자 모드 — 로그인할 때 관리자 권한으로 시작 (서비스로 도는 VR 프로그램까지 막기)") { Checked = adm };
@@ -208,6 +261,7 @@ namespace NoVRC
                 }
                 else
                 {
+                    if (!Protect.Allow(this, "관리자 모드 끄기")) { am.Checked = true; return; }
                     if (!Kit.RelaunchElevated("--admin-task off", true) || AdminMode.On) { Dialogs.Error(this, "관리자 모드를 끄지 못했습니다 (권한을 허용하지 않음)"); am.Checked = true; return; }
                     AutoRun = true;
                     Dialogs.Info(this, "관리자 모드를 껐습니다. NoVRC 가 멈춰 둔 서비스는 원래대로 되돌렸고, 다음 로그인부터 일반 권한으로 시작합니다.");
@@ -219,6 +273,7 @@ namespace NoVRC
             n.CheckedChanged += (s, e) => { if (!_demo) Guard.Notify = n.Checked; };
             Full(c, n);
             f.Controls.Add(c);
+            BuildProtectSettings(f);
         }
 
         // ── VR · 애드온 · 도구 ──
@@ -239,14 +294,24 @@ namespace NoVRC
                 bool gon = _demo || Apps.GroupOn(g);
                 var gc = new TCheck("이 묶음 막기") { Checked = gon };
                 var gg = g;
-                gc.CheckedChanged += (s, e) => { if (_demo) return; Apps.SetGroup(gg, gc.Checked); Guard.Refresh(); RefreshPage(); };
+                gc.CheckedChanged += (s, e) =>
+                {
+                    if (_demo) return;
+                    if (!gc.Checked && !Protect.Allow(this, "묶음 막기 풀기")) { gc.Checked = true; return; }
+                    Apps.SetGroup(gg, gc.Checked); Guard.Refresh(); RefreshPage();
+                };
                 Row(c, "묶음", gc);
                 foreach (var x in found.Where(x => x.App.Group == g))
                 {
                     var a = x.App;
                     bool run = running.Any(p => p.App == a);
                     var chk = new TCheck("막기") { Checked = _demo || a.On, Enabled = gon };
-                    chk.CheckedChanged += (s, e) => { if (_demo) return; a.On = chk.Checked; Guard.Refresh(); };
+                    chk.CheckedChanged += (s, e) =>
+                    {
+                        if (_demo) return;
+                        if (!chk.Checked && !Protect.Allow(this, "앱 막기 풀기")) { chk.Checked = true; return; }
+                        a.On = chk.Checked; Guard.Refresh();
+                    };
                     var st = L.Text(Apps.Status(x) + (run ? " · " + I18n.T("실행 중") : "") + (a.NoteKo.Length > 0 ? "  — " + I18n.T(a.NoteKo) : ""), true);
                     var del = Btn("지우기", BtnKind.Danger); del.Enabled = x.Any;
                     var xx = x;
@@ -270,6 +335,196 @@ namespace NoVRC
             var tip = new TCard("명령줄");
             Full(tip, Sub("novrc apps · novrc block <이름|vr|addon|tools> on|off · novrc remove --vr"));
             f.Controls.Add(tip);
+        }
+
+        // ── 설정 › 잠금 비밀번호 · 차단 시간표 ──
+        void BuildProtectSettings(FlowLayoutPanel f)
+        {
+            var pc = new TCard("잠금 비밀번호", "가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 끝내기에 비밀번호를 묻습니다.");
+            bool has = !_demo && Protect.HasPin;
+            Row(pc, "상태", L.Text(has ? I18n.T("켜짐") : I18n.T("꺼짐 — 누구나 가드를 끌 수 있습니다")));
+            string AskNew()
+            {
+                var a = Dialogs.Input(this, "새 잠금 비밀번호 (4자 이상)", "", "잠금 비밀번호", true);
+                if (a == null) return null;
+                if (a.Length < 4) { Dialogs.Error(this, "비밀번호는 4자 이상이어야 합니다."); return null; }
+                var b = Dialogs.Input(this, "한 번 더 넣으세요", "", "잠금 비밀번호", true);
+                if (b == null) return null;
+                if (a != b) { Dialogs.Error(this, "두 비밀번호가 다릅니다."); return null; }
+                return a;
+            }
+            if (!has)
+            {
+                var set = Btn("비밀번호 정하기", BtnKind.Primary);
+                set.Click += (s, e) => { if (_demo) return; var p = AskNew(); if (p == null) return; Protect.SetPin(p); Activity.Add("pin", "잠금 비밀번호를 정함"); Dialogs.Info(this, "잠금 비밀번호를 정했습니다."); RefreshPage(); };
+                Full(pc, set);
+            }
+            else
+            {
+                var chg = Btn("바꾸기");
+                chg.Click += (s, e) => { if (!Protect.Allow(this, "비밀번호 바꾸기")) return; var p = AskNew(); if (p == null) return; Protect.SetPin(p); Activity.Add("pin", "잠금 비밀번호를 바꿈"); Dialogs.Info(this, "잠금 비밀번호를 바꿨습니다."); };
+                var rm = Btn("없애기", BtnKind.Danger);
+                rm.Click += (s, e) => { if (!Protect.Allow(this, "비밀번호 없애기")) return; Protect.SetPin(null); Activity.Add("pin", "잠금 비밀번호를 없앰"); RefreshPage(); };
+                Full(pc, L.Row(chg, rm));
+            }
+            Full(pc, Sub("5번 틀리면 1분 동안 잠깁니다. 명령줄은 --pin <비밀번호> 로 넣거나 물어볼 때 넣습니다.\n잊었을 때는 설정 폴더의 settings.json 에서 pin.hash 를 지우면 풀립니다 — NoVRC 는 일반 사용자 권한으로만 돌아 설정 파일을 직접 고치는 것까지는 막지 못합니다."));
+            f.Controls.Add(pc);
+
+            var sc = new TCard("차단 시간표", "고른 요일 · 시간에만 VRChat 을 막습니다. 끄면 늘 막습니다.");
+            var on = new TCheck("정한 요일 · 시간에만 막기") { Checked = !_demo && Protect.SchedOn };
+            Full(sc, on);
+            var names = new[] { "월", "화", "수", "목", "금", "토", "일" };
+            var cur = _demo ? "1111100" : Protect.SchedDays;
+            var days = Enumerable.Range(0, 7).Select(i => new TCheck(names[i]) { Checked = cur[i] == '1' }).ToArray();
+            Row(sc, "요일", L.Row(days.Cast<Control>().ToArray()));
+            var times = Enumerable.Range(0, 48).Select(i => (object)Protect.Hm(i * 30)).ToArray();
+            var from = new TCombo(110, times) { SelectedIndex = Math.Min(47, (_demo ? 0 : Protect.SchedFrom) / 30) };
+            var to = new TCombo(110, times) { SelectedIndex = Math.Min(47, (_demo ? 0 : Protect.SchedTo) / 30) };
+            Row(sc, "시간", L.Row(from, L.Text("~"), to));
+            var save = Btn("저장", BtnKind.Primary);
+            var now = L.Text(I18n.T("지금: ") + (_demo ? I18n.T("늘 막음") : Protect.SchedText()), true);
+            save.Click += (s, e) =>
+            {
+                if (_demo) return;
+                var d = new string(days.Select(x => x.Checked ? '1' : '0').ToArray());
+                bool same = on.Checked == Protect.SchedOn && (!on.Checked || d == Protect.SchedDays && from.SelectedIndex * 30 == Protect.SchedFrom && to.SelectedIndex * 30 == Protect.SchedTo);
+                if (same) return;
+                if (on.Checked && !Protect.Allow(this, "차단 시간표 바꾸기")) { RefreshPage(); return; }
+                Protect.SchedDays = d; Protect.SchedFrom = from.SelectedIndex * 30; Protect.SchedTo = to.SelectedIndex * 30; Protect.SchedOn = on.Checked;
+                Activity.Add("guard", "차단 시간표: " + Protect.SchedText());
+                RefreshPage();
+            };
+            Full(sc, L.Row(save, now));
+            Full(sc, Sub("시작과 끝이 같으면 하루 종일, 시작이 끝보다 늦으면 자정을 넘깁니다 (예: 22:00 ~ 07:00). 시간표 밖에서는 VRChat 을 막지 않습니다."));
+            f.Controls.Add(sc);
+        }
+
+        // ── 기록 ──
+        void BuildLog(FlowLayoutPanel f)
+        {
+            Header(f, "활동 기록", "NoVRC 가 끄고 · 지우고 · 멈춘 일과 가드 · 잠시 허용 같은 바뀜을 남깁니다.");
+            var list = _demo
+                ? new List<Activity.Entry>
+                {
+                    new Activity.Entry { At = DateTime.Now.AddMinutes(-12), Kind = "kill", Text = "VRChat 을 껐습니다" },
+                    new Activity.Entry { At = DateTime.Now.AddHours(-3), Kind = "resume", Text = "잠시 허용을 끝내고 다시 막음" },
+                    new Activity.Entry { At = DateTime.Now.AddHours(-4), Kind = "pause", Text = "60분 동안 잠시 허용" },
+                    new Activity.Entry { At = DateTime.Now.AddDays(-1), Kind = "delete", Text = "VRChat 설치 파일을 지웠습니다 (3곳, 1.2 GB)" },
+                    new Activity.Entry { At = DateTime.Now.AddDays(-2), Kind = "kill", Text = "SteamVR 을(를) 껐습니다" },
+                }
+                : Activity.Read();
+            var today = DateTime.Today;
+            var blocks = list.Where(Activity.IsBlock).ToList();
+            var sum = new TCard("요약");
+            Row(sum, "막은 시도", L.Text(I18n.F("오늘 {0} · 최근 7일 {1} · 모두 {2}", blocks.Count(x => x.At >= today), blocks.Count(x => x.At >= today.AddDays(-6)), blocks.Count)));
+            Row(sum, "지운 일", L.Text(I18n.F("최근 7일 {0} · 모두 {1}", list.Count(x => x.Kind == "delete" && x.At >= today.AddDays(-6)), list.Count(x => x.Kind == "delete"))));
+            var names = new[] { "월", "화", "수", "목", "금", "토", "일" };
+            Row(sum, "최근 7일", L.Text(string.Join("   ", Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(d => I18n.T(names[((int)d.DayOfWeek + 6) % 7]) + " " + blocks.Count(x => x.At.Date == d)))));
+            if (blocks.Count > 0)
+            {
+                var hr = blocks.GroupBy(x => x.At.Hour).OrderByDescending(g => g.Count()).First();
+                Row(sum, "가장 잦은 시간", L.Text(I18n.F("{0}시대 ({1}번)", hr.Key, hr.Count())));
+            }
+            f.Controls.Add(sum);
+
+            var c = new TCard("최근 기록", list.Count > 80 ? I18n.F("최근 80개 · 모두 {0}개", list.Count) : null);
+            if (list.Count == 0) Full(c, Sub("아직 기록이 없습니다."));
+            foreach (var e in list.Take(80))
+                Row(c, e.At.ToString("MM-dd HH:mm"), L.Text("[" + Activity.KindName(e.Kind) + "]  " + I18n.T(e.Text), true));
+            var exp = Btn("CSV 로 내보내기");
+            exp.Enabled = list.Count > 0;
+            exp.Click += (s, e) =>
+            {
+                if (_demo) return;
+                using (var d = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "NoVRC-" + DateTime.Now.ToString("yyyyMMdd") + ".csv" })
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    try { int n = Activity.Export(d.FileName); Dialogs.Info(this, I18n.F("{0}개를 내보냈습니다.", n)); Kit.Reveal(d.FileName); }
+                    catch (Exception ex) { Dialogs.Error(this, ex.Message); }
+                }
+            };
+            var clr = Btn("기록 지우기", BtnKind.Danger);
+            clr.Enabled = list.Count > 0;
+            clr.Click += (s, e) =>
+            {
+                if (_demo) return;
+                if (!Dialogs.Confirm(this, "활동 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "지우기", "취소", true) || !Protect.Allow(this, "기록 지우기")) return;
+                Activity.Clear(); RefreshPage();
+            };
+            Full(c, L.Row(exp, clr));
+            f.Controls.Add(c);
+        }
+
+        // ── 실험실 ──
+        TCheck LabCheck(string text, bool value, Func<bool, bool> change)
+        {
+            var c = new TCheck(text) { Checked = value };
+            bool busy = false;
+            c.CheckedChanged += (s, e) =>
+            {
+                if (busy || _demo) return;
+                if (!change(c.Checked)) { busy = true; c.Checked = !c.Checked; busy = false; return; }
+                BeginInvoke(new Action(RefreshPage));
+            };
+            return c;
+        }
+
+        void BuildLabs(FlowLayoutPanel f)
+        {
+            if (!_demo) Labs.TidyLock();
+            Header(f, "실험실", "새로 시험 중인 기능입니다. 모두 기본으로 꺼져 있습니다.");
+            var warn = new TCard("⚠ 주의");
+            Full(warn, L.Text("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."));
+            f.Controls.Add(warn);
+
+            var c = new TCard("실험 기능");
+            Full(c, LabCheck("🧪 자기 보호", !_demo && Labs.Watchdog, v =>
+            {
+                if (!v && !Protect.Allow(this, "자기 보호 끄기")) return false;
+                Labs.Watchdog = v; if (v) Labs.WatchdogTick(); return true;
+            }));
+            Full(c, Sub("NoVRC 가 작업 관리자 등으로 강제로 꺼지면 몇 초 뒤 알림 영역에서 다시 켭니다. 작은 지킴이 프로세스(NoVRC --watchdog)가 함께 돕니다."));
+
+            Full(c, LabCheck("🧪 VRChat 웹 페이지 탭 닫기", !_demo && Labs.WebClose, v =>
+            {
+                if (!v && !Protect.Allow(this, "웹 페이지 탭 닫기 끄기")) return false;
+                Labs.WebClose = v; return true;
+            }));
+            Full(c, Sub("앞에 있는 브라우저 창 제목에 VRChat 이 들어 있으면 그 탭을 닫습니다 (Ctrl+W). VRChat 이야기를 하는 다른 페이지도 닫힐 수 있습니다."));
+
+            bool lockOn = !_demo && Labs.LockActive;
+            Full(c, LabCheck("🧪 잠금 기간", lockOn, v =>
+            {
+                if (!v) { if (Labs.LockActive) { Protect.Allow(this, "잠금 기간 끄기"); return false; } Labs.Lock = false; return true; }
+                var labels = Labs.LockChoices.Select(d => I18n.F("{0}일", d)).ToList();
+                int i = Dialogs.Pick(this, "얼마 동안 잠글까요?", labels, 0, "잠금 기간");
+                if (i < 0) return false;
+                if (!Dialogs.Confirm(this, I18n.F("{0} 동안 가드 끄기 · 막기 풀기 · 잠시 허용 · 시간표 바꾸기 · 비밀번호 바꾸기 · 끝내기를 할 수 없습니다. 잠금 비밀번호로도 풀 수 없고, 기간이 끝나야 풀립니다. 켤까요?", labels[i]), "잠그기", "취소", true)) return false;
+                if (!Protect.Allow(this, "잠금 기간 켜기")) return false;
+                Labs.StartLock(Labs.LockChoices[i]); return true;
+            }));
+            Full(c, Sub(lockOn ? I18n.F("{0} 까지 잠겨 있습니다.", Labs.LockUntil.Value.ToString("yyyy-MM-dd HH:mm"))
+                : "정한 날까지 막기를 약하게 하는 모든 일을 막습니다 (스스로 다짐할 때). 일반 권한 앱이라 NoVRC 를 지우는 것까지는 막지 못합니다."));
+
+            bool alw = !_demo && Labs.Allowance;
+            Full(c, LabCheck("🧪 하루 허용 시간", alw, v =>
+            {
+                if (v && !Protect.Allow(this, "하루 허용 시간 켜기")) return false;
+                Labs.Allowance = v; return true;
+            }));
+            var mins = Labs.AllowanceChoices;
+            var cb = new TCombo(140, mins.Select(m => (object)Protect.Minutes(m)).ToArray()) { SelectedIndex = Math.Max(0, Array.IndexOf(mins, _demo ? 60 : Labs.AllowanceMin)), Enabled = alw };
+            bool cbBusy = false;
+            cb.SelectedIndexChanged += (s, e) =>
+            {
+                if (_demo || cbBusy) return;
+                int nv = mins[cb.SelectedIndex];
+                if (nv > Labs.AllowanceMin && !Protect.Allow(this, "허용 시간 늘리기")) { cbBusy = true; cb.SelectedIndex = Math.Max(0, Array.IndexOf(mins, Labs.AllowanceMin)); cbBusy = false; return; }
+                Labs.AllowanceMin = nv;
+            };
+            Full(c, L.Row(L.Text("하루에", true), cb, L.Text(alw ? I18n.F("오늘 남은 시간 {0}분", Labs.LeftSeconds / 60) : "", true)));
+            Full(c, Sub("VRChat 을 하루 정한 시간까지만 허용하고, 다 쓰면 끕니다 (5분 남으면 알림). 켜 둔 동안에는 VRChat 설치본을 지우지 않습니다. VR · 애드온 · 도구 막기는 그대로입니다."));
+            f.Controls.Add(c);
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
