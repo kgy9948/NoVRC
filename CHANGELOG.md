@@ -1,5 +1,21 @@
 # 변경 기록
 
+## 1.4.1 (2026-12-22) — 깜빡임 · 끊김 고침 · Flicker fixes
+- **페이지를 바꿀 때 깜빡이던 것 고침**: 예전에는 덜 그려진 화면이 최대 0.1초 동안 조각조각 보였습니다. 이제 다 그린 뒤 한 번에 바뀝니다
+- **창이 사라졌다 나타나지 않음**: 테마 · 언어 · 모니터 배율이 바뀔 때 새 창을 다 그린 뒤 바꿔 끼웁니다. 알림 영역에 있거나 최소화한 창은 저절로 튀어나오지 않고, 다른 프로그램(게임)을 쓰는 중이면 포커스를 가져오지 않으며, 최대화한 창은 그대로 최대화됩니다
+- 게임 전체 화면 전환처럼 배율이 잠깐 바뀔 때 여러 번 다시 그리지 않음 · 같은 페이지를 다시 그려도 보던 자리 유지
+- **5초마다 상태 화면을 통째로 다시 만들던 것 고침**: 내용이 바뀌었을 때만 다시 그립니다
+- **알림 영역 아이콘이 없어졌다 생기지 않음**: 탐색기가 다시 시작되거나 화면 배율이 바뀌어도 아이콘을 다시 넣고 (관리자 권한으로 켠 경우 포함), 끝낼 때 남는 유령 아이콘을 지웁니다
+- 알림 영역으로 시작할 때 창이 한순간 번쩍이던 것 고침
+
+---
+- **No more flicker when switching pages**: half-drawn pages used to show for up to 0.1 s; the new page now appears all at once
+- **The window no longer vanishes and comes back** when the theme, language or monitor scale changes. Hidden or minimized windows stay put, focus is not taken from the app or game you are using, and maximized windows stay maximized
+- Brief scale changes (a game going full screen) no longer redraw the window several times; refreshing a page keeps your scroll position
+- **The status page is no longer rebuilt every 5 seconds**; it is redrawn only when something changed
+- **The notification area icon stays**: it is put back when Explorer restarts or the scale changes (also when running as administrator), and no ghost icon is left after exit
+- No window flash when starting in the notification area
+
 ## 1.4.0 (2026-12-18) — 처음 설정 마법사 · Setup wizard
 - 처음 설정 마법사: 새로 설치해 처음 켜면 6단계로 고릅니다 — ① 모양 (테마 자동 · 심플 라이트 · 심플 다크, 언어 자동 · 한국어 · English) → ② 시작 (로그인 때 알림 영역에서 시작 · 조용한 모드 · 관리자 모드, 관리자 모드는 그때 권한 요청) → ③ 막기 (가드 · 설치되면 지우기 · 알림 · VR · 애드온 · 제작 도구 묶음) → ④ 보호 (잠금 비밀번호) → ⑤ 실험실 (실험 기능 4개 + 시스템 차단 3개, 켤 때 원래의 경고 · 확인 · 관리자 권한을 그대로 거침) → ⑥ 끝 (지금 설정 요약)
   - 고르는 즉시 적용, 아무것도 안 고르면 지금 기본값 그대로. 막기를 약하게 하는 선택은 설정 화면처럼 확인 · 잠금 비밀번호 · 잠금 기간을 거침

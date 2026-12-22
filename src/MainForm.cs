@@ -31,10 +31,33 @@ namespace NoVRC
             _live.Tick += (s, e) =>
             {
                 if (_tray != null) _tray.Visible = !_demo && !Quiet;   // 조용한 모드는 명령줄에서도 바뀜
-                if (Visible && Page == "home") RefreshPage();
+                if (Visible && Page == "home") RefreshIfChanged();
             };
             _live.Start();
             FormClosed += (s, e) => { _live.Dispose(); Guard.Notice -= OnNotice; if (Current == this) Current = null; };
+        }
+
+        // 상태 화면은 보이는 내용이 바뀌었을 때만 다시 그림 (5초마다 통째로 다시 만들면 깜빡이고 끊김)
+        string _seen; bool _checking;
+        static string StateKey()
+        {
+            var run = Guard.Running(true); var game = Targets.Game();
+            return string.Join("|", Quiet, Guard.On, Guard.AutoDelete, Protect.Paused, Protect.PauseUntil, Guard.Active, Guard.Kills, Guard.Deletes, Guard.LastEvent, Guard.NeedAdmin.Count,
+                string.Join(",", run.Select(p => p.Name + p.Pid)), string.Join(",", game.Select(x => x.What)), DateTime.Now.Date, DateTime.Now.Hour, DateTime.Now.Minute / 10);
+        }
+        async void RefreshIfChanged()
+        {
+            if (_checking || _demo) return;
+            _checking = true;
+            try
+            {
+                var k = await System.Threading.Tasks.Task.Run(() => StateKey());
+                if (IsDisposed || k == _seen) return;
+                bool first = _seen == null; _seen = k;
+                if (!first && Visible && Page == "home") RefreshPage();
+            }
+            catch (Exception ex) { Kit.Log("상태 확인 실패: " + ex.Message); }
+            finally { _checking = false; }
         }
 
         public static void Demo() { _demo = true; }
@@ -49,7 +72,7 @@ namespace NoVRC
         void EnsureTray()
         {
             if (_tray != null) return;
-            _tray = new NotifyIcon { Icon = Icon, Text = "NoVRC", Visible = !_demo && !Quiet };
+            _tray = new NotifyIcon { Icon = Icon, Text = "NoVRC", Visible = !_demo && !Quiet }; NoFlicker.KeepTrayIcon(_tray);
             var m = new ContextMenuStrip();
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
             var pause = new ToolStripMenuItem(I18n.T("잠시 허용"));
@@ -108,7 +131,7 @@ namespace NoVRC
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (Program.StartHidden && !DevShot.On) { Program.StartHidden = false; BeginInvoke(new Action(Hide)); }
+            if (Program.StartHidden && !DevShot.On) { Program.StartHidden = false; NoFlicker.HideAtStart(this); }
             else MaybeSetup();
         }
 
