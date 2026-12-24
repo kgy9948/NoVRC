@@ -16,11 +16,11 @@ namespace NoVRC
         {
             Kit.Meta = new AppMeta
             {
-                Name = "NoVRC", Repo = "kgy9948/NoVRC", Brand = Color.FromArgb(0xE0, 0x3A, 0x4A),
+                Name = "NoVRC", Repo = "kgy9948/NoVRC", Brand = Color.FromArgb(0x0B, 0x74, 0x70), BrandDark = Color.FromArgb(0x10, 0xA7, 0xA1),
                 DescKo = "VRChat 차단 — 켜면 끄고, 설치되면 지우고, 완전히 삭제", DescEn = "Blocks VRChat — closes it, removes installs, wipes it completely",
                 UpdateKo = "설치하는 몇 초 동안 VRChat 차단이 쉬고, 다시 열리면 바로 막기 시작합니다.",
                 UpdateEn = "VRChat blocking pauses for a few seconds and starts again as soon as the app reopens.",
-                NeedsAdmin = false, ExtraThemes = false, Cli = true,
+                NeedsAdmin = false, ExtraThemes = false, Cli = true, TrayArg = "--tray",
             };
             // 실험실 › VRChat.exe 실행 막기: Windows 가 VRChat.exe 대신 부름 (가장 먼저, 빨리 끝냄)
             if (args.Length >= 1 && args[0] == "--ifeo-block") return SysLabs.IfeoBlocked(args);

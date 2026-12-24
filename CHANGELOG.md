@@ -1,5 +1,13 @@
 # 변경 기록
 
+## 1.7.0 (2026-12-25) — 새 아이콘과 색 · New icon and colour
+- 새 아이콘과 새 시작 애니메이션, 새 포인트 색. 이름과 설정은 그대로입니다
+- **업데이트한 뒤 다시 켜기** (설정): 끄면 새 버전으로 바꾸기만 하고 앱을 다시 열지 않습니다
+
+---
+- New icon, new startup animation and a new accent colour. The name and your settings stay as they are
+- **Reopen after updating** (Settings): when off, it only installs the new version and does not open the app again
+
 ## 1.6.0 (2026-12-22) — 부팅 애니메이션 · Startup animation
 - **앱을 켤 때 짧은 부팅 애니메이션**: 헤드셋이 나타나고 빗금이 그어집니다. 이어서 로고 자리에서 원이 열리며 바로 앱 화면이 나옵니다 (약 1.5초)
 - **끄기**: 설정 › 화면 의 부팅 애니메이션 항목. 클릭하거나 키를 누르면 그때만 건너뜁니다. Windows 의 애니메이션 효과를 꺼 두었으면 나오지 않습니다
