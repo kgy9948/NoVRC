@@ -1,5 +1,13 @@
 # 변경 기록
 
+## 1.7.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
+- NoVRC 창이 최대화 · 최소화했다가 돌아올 때마다 길어져 아래쪽이 화면 밖으로 나가던 문제를 고쳤습니다
+- 앱 안에서 업데이트하면 지금 쓰는 NoVRC 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다
+
+---
+- The NoVRC window no longer grows each time it returns from maximised or minimised, which pushed its lower part off the screen
+- Updating from inside the app now replaces the NoVRC you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old
+
 ## 1.7.0 (2026-12-25) — 새 아이콘과 색 · New icon and colour
 - 새 아이콘과 새 시작 애니메이션, 새 포인트 색. 이름과 설정은 그대로입니다
 - **업데이트한 뒤 다시 켜기** (설정): 끄면 새 버전으로 바꾸기만 하고 앱을 다시 열지 않습니다
