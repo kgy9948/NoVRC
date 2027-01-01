@@ -93,9 +93,11 @@ namespace NoVRC
             GetWindowThreadProcessId(hw, out int pid);
             string name;
             try { using (var p = Process.GetProcessById(pid)) name = p.ProcessName; } catch { return; }
-            if (!IsBrowser(name)) return;
+            if (!IsBrowser(name) || GetForegroundWindow() != hw) return;
             if (hw == _lastHw && (DateTime.Now - _lastAt).TotalSeconds < 3) return;   // 탭을 여러 개 닫지 않게
             _lastHw = hw; _lastAt = DateTime.Now;
+            // 창이 그사이 바뀌었으면 다른 프로그램의 탭을 닫지 않게 한 번 더 본다
+            sb.Clear(); GetWindowText(hw, sb, sb.Capacity); if (!IsVrcTitle(sb.ToString()) || GetForegroundWindow() != hw) return;
             keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero); keybd_event(VK_W, 0, 0, UIntPtr.Zero);
             keybd_event(VK_W, 0, KEYUP, UIntPtr.Zero); keybd_event(VK_CONTROL, 0, KEYUP, UIntPtr.Zero);
             Activity.Add("web", string.Format("VRChat 웹 페이지 탭을 닫았습니다 ({0})", name));
@@ -126,7 +128,7 @@ namespace NoVRC
         /// <summary>novrc --watchdog &lt;pid&gt; — 그 프로세스가 끝날 때까지 기다렸다가, 강제로 꺼졌으면 다시 켠다</summary>
         public static int RunWatchdog(int pid)
         {
-            using (var m = new Mutex(true, @"Local\NAMU.LABS.NoVRC.watchdog", out bool first))
+            using (var m = new Mutex(true, @"Local\NAMU.LABS.NoVRC.watchdog" + MainForm.Own, out bool first))
             {
                 if (!first) return 0;
                 Process main;

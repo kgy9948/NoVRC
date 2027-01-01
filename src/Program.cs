@@ -20,19 +20,20 @@ namespace NoVRC
                 DescKo = "VRChat 차단 — 켜면 끄고, 설치되면 지우고, 완전히 삭제", DescEn = "Blocks VRChat — closes it, removes installs, wipes it completely",
                 UpdateKo = "설치하는 몇 초 동안 VRChat 차단이 쉬고, 다시 열리면 바로 막기 시작합니다.",
                 UpdateEn = "VRChat blocking pauses for a few seconds and starts again as soon as the app reopens.",
-                NeedsAdmin = false, ExtraThemes = false, Cli = true, TrayArg = "--tray",
+                NeedsAdmin = false, ExtraThemes = false, Cli = true, TrayArg = "--tray", Auto = AdminMode.Spec,
             };
             // 실험실 › VRChat.exe 실행 막기: Windows 가 VRChat.exe 대신 부름 (가장 먼저, 빨리 끝냄)
             if (args.Length >= 1 && args[0] == "--ifeo-block") return SysLabs.IfeoBlocked(args);
             if (Updater.HandleApplyUpdate(args)) return 0;
+            if (AutoStart.Handle(args, out int ac)) return ac;   // 관리자 작업 만들기 · 치우기 (관리자 권한으로 불림)
             if (args.Length >= 2 && args[0] == "--setup-shot") return SetupWizard.DevShots(args);
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--") || args.Length > 0 && (args[0] == "--help" || args[0] == "-h")) return CliMain(args);
             // 관리자 권한으로 불리는 도우미 (설정의 '관리자 모드' · 제거 프로그램의 정리)
             if (args.Length >= 2 && args[0] == "--admin-task")
             {
-                if (args[1] == "on") return AdminMode.Create() ? 0 : 1;
-                Apps.RestoreServices(); return AdminMode.Delete() ? 0 : 1;
+                if (args[1] == "services") { Apps.RestoreServices(); return 0; }
+                return 2;
             }
             // 실험실 시스템 기능 (관리자 권한으로 불림): --lab-sys <hosts|firewall|ifeo> on|off · --lab-sys revert
             if (args.Length >= 2 && args[0] == "--lab-sys")
@@ -45,29 +46,32 @@ namespace NoVRC
             {
                 // NoVRC 를 지울 때: 꺼 둔 서비스 · 실험실이 바꾼 시스템 설정을 원래대로 (관리자 권한이 필요하면 한 번 묻는다)
                 bool lab = SysLabs.AnyOn;
+                AutoStart.RemoveAll();
                 if (Apps.Saved().Count > 0 || lab) { if (Kit.IsAdmin) { Apps.RestoreServices(); SysLabs.RevertAll(); } else Kit.RelaunchElevated("--cleanup", true); }
                 return 0;
             }
+            var auto = AutoStart.Begin(args);
             bool quiet = args.Contains("--quiet");
-            if (quiet) { MainForm.Quiet = true; MainForm.AutoRun = true; }   // 조용히 설치한 뒤: NoVRC.exe --quiet
+            if (quiet) { MainForm.Quiet = true; AdminMode.SetAutoRun(true); }   // 조용히 설치한 뒤: NoVRC.exe --quiet
+            if (auto == null && !quiet && !args.Contains("--tray")) AutoStart.Handover();   // 로그인 때 켜진 복사본보다 새 버전을 열었으면 바꿔 줌
             if (!Kit.SingleInstance())
             {
-                if (!quiet && !args.Contains("--tray")) MainForm.SignalShow();   // 숨겨 둔 창 (조용한 모드 · 알림 영역) 열기
+                if (auto == null && !quiet && !args.Contains("--tray")) MainForm.SignalShow();   // 숨겨 둔 창 (조용한 모드 · 알림 영역) 열기
                 return 0;
             }
-            StartHidden = args.Contains("--tray") || quiet;
-            if (MainForm.AutoRun) MainForm.AutoRun = true;   // 업데이트한 설치 프로그램이 --tray 없이 다시 적어 두면 바로잡음 (로그인할 때 창이 뜨지 않게)
+            StartHidden = args.Contains("--tray") || quiet || auto != null && !auto.Window;
+            AdminMode.Tidy();   // 업데이트한 설치 프로그램이 --tray 없이 다시 적어 두면 바로잡음 (로그인할 때 창이 뜨지 않게)
             MainForm.ListenShow();
             bool fresh = !Kit.GetBool("firstRun.done", false);
             // 처음 설정 마법사: 새로 설치해 처음 켤 때만. 이미 쓰던 사람(업데이트) · 조용히 설치는 띄우지 않음
             if ((!fresh || quiet) && SetupWizard.Pending) SetupWizard.MarkSeen();
-            if (fresh) { Kit.Set("firstRun.done", true); MainForm.AutoRun = true; }
+            if (fresh) { Kit.Set("firstRun.done", true); Kit.Set("apps.before", "?"); AdminMode.SetAutoRun(true); }
             if (Protect.At("firstRun.at") == null) Protect.SetAt("firstRun.at", DateTime.Now);
             Guard.Start();
             Kit.RunGui(() => new MainForm());
             Labs.MarkCleanExit();
-            Guard.Stop();
-            return 0;
+            Guard.Stop(); Days.Save(true);
+            return Kit.ExitCode;
         }
 
         static int CliMain(string[] argv)
@@ -167,6 +171,7 @@ namespace NoVRC
                     case "pause":
                     {
                         if (a.Count == 0 || !int.TryParse(a[0], out int min) || min < 1 || min > 24 * 60) { Cli.Err("novrc pause <분 (1~1440)>"); return 2; }
+                        if (!Urge.MayPause) { Cli.Err(I18n.T("먼저 10분을 보내기로 하셨습니다: novrc urge start")); return 3; }
                         if (!Protect.CliAllow(argv)) return 3;
                         Protect.Pause(min);
                         Cli.Out(I18n.F("{0} 까지 VRChat 을 막지 않습니다 (그 뒤 저절로 다시 막음)", Protect.PauseUntil.Value.ToString("HH:mm")));
@@ -206,6 +211,37 @@ namespace NoVRC
                         Cli.Out(I18n.T("■ = 켜짐 · 켜기는 앱의 실험실 화면에서 (경고 확인 필요) · 모두 되돌리기: novrc labs revert"));
                         return 0;
                     }
+                    case "autostart":
+                        if (a.Count > 0 && a[0] != "status" && a[0] != "admin-quiet" && !(a[0] == "normal" && !AdminMode.On) && !Protect.CliAllow(argv)) return 3;
+                        return AutoStart.Cli(a);
+                    case "urge":
+                    {
+                        var w = a.Count > 0 ? a[0] : "status";
+                        if (w == "start") { if (Urge.State == Urge.Step.None) Urge.Begin(); }
+                        else if (w == "ok" || w == "again") { if (Urge.State != Urge.Step.Done) { Cli.Err(I18n.T("10분이 끝난 뒤에 답할 수 있습니다")); return 1; } Urge.Answer(w == "ok"); }
+                        else if (w != "status") { Cli.Err("novrc urge [start|ok|again]"); return 2; }
+                        if (argv.Contains("--json")) { Cli.Out(MiniJson.Write(MiniJson.O("state", Urge.State.ToString().ToLowerInvariant(), "secondsLeft", (double)Urge.Left, "task", Urge.Task, "times", (double)Urge.Count, "passed", (double)Urge.Passed))); return 0; }
+                        Cli.Out(Urge.State == Urge.Step.Waiting ? I18n.F("{0}분 남았습니다", (Urge.Left + 59) / 60) + (Urge.Task.Length > 0 ? " · " + Urge.Task : "") : Urge.State == Urge.Step.Done ? I18n.T("10분이 지났습니다: novrc urge ok (지나감) · again (한 번 더)") : I18n.F("흔들린 때 {0}번 가운데 {1}번을 넘겼습니다", Urge.Count, Urge.Passed));
+                        return 0;
+                    }
+                    case "days":
+                    {
+                        var all = Days.All; var (sn, sb) = Days.Streak(all, DateTime.Today);
+                        if (argv.Contains("--json")) { Cli.Out(MiniJson.Write(MiniJson.O("streak", (double)sn, "best", (double)sb, "days", all.Select(d => (object)MiniJson.O("date", d.Date.ToString("yyyy-MM-dd"), "tries", (double)d.Tries, "minutes", (double)d.Minutes)).ToList()))); return 0; }
+                        Cli.Out(I18n.F("하지 않은 날: 지금 {0}일째 · 가장 길게 {1}일", sn, sb));
+                        foreach (var d in all.Skip(Math.Max(0, all.Count - 14))) Cli.Out("  " + d.Date.ToString("yyyy-MM-dd") + "  " + DayGrid.Word(d));
+                        return 0;
+                    }
+                    case "keep":
+                    {
+                        var w = a.Count > 0 ? a[0] : "list";
+                        if (w == "add" && a.Count > 1) { if (!Protect.CliAllow(argv)) return 3; var why = KeepFolders.Add(a[1]); if (why != null) { Cli.Err(why); return 1; } }
+                        else if (w == "remove" && a.Count > 1) KeepFolders.Remove(Paths.Full(a[1]) ?? a[1]);
+                        else if (w != "list") { Cli.Err("novrc keep [add|remove <폴더>]"); return 2; }
+                        foreach (var d in KeepFolders.All) Cli.Out("  " + d);
+                        if (KeepFolders.All.Count == 0) Cli.Out(I18n.T("건드리지 않을 폴더가 없습니다"));
+                        return 0;
+                    }
                     case "selftest": return SelfTest.Run();
                     default:
                         Cli.Out("NoVRC " + Kit.Version + " — " + I18n.T(Kit.Meta.DescKo));
@@ -218,6 +254,10 @@ namespace NoVRC
                         Cli.Out("  novrc guard on|off            " + I18n.T("가드 켜기 · 끄기 (NoVRC 를 다시 켜면 적용)"));
                         Cli.Out("  novrc pause <분> · resume     " + I18n.T("잠시 허용 (정한 시간 뒤 저절로 다시 막음) · 바로 다시 막기"));
                         Cli.Out("  novrc log [개수]              " + I18n.T("활동 기록 보기 (최근 것부터)"));
+                        Cli.Out("  novrc urge [start|ok|again]   " + I18n.T("흔들릴 때 10분: 시작 · 지나감 · 한 번 더 (--json)"));
+                        Cli.Out("  novrc days                    " + I18n.T("날마다의 기록과 이어 온 날 (--json)"));
+                        Cli.Out("  novrc keep [add|remove <폴더>]  " + I18n.T("끄지도 지우지도 않을 폴더"));
+                        Cli.Out("  novrc " + AutoStart.CliHelp + "  " + I18n.T("로그인할 때 켜기 (admin-quiet = 관리자 모드)"));
                         Cli.Out("  novrc quiet on|off · show     " + I18n.T("조용한 모드 (알림 영역 아이콘 · 알림 없음) · 숨긴 창 열기"));
                         Cli.Out("  novrc labs [revert]           " + I18n.T("실험실 시스템 설정 상태 · 모두 원래대로 되돌리기"));
                         Cli.Out("  " + I18n.T("잠금 비밀번호를 정했으면 끄기 · 풀기 · 잠시 허용에 --pin <비밀번호> (없으면 물어봄)"));

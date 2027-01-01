@@ -10,21 +10,21 @@ using NowKit;
 namespace NoVRC
 {
     /// <summary>novrc selftest — 임시 폴더 · 임시 레지스트리(HKCU\Software\NoVRC-selftest)에 가짜 VRChat 을 만들어 시험. 실제 VRChat 은 건드리지 않음</summary>
-    static class SelfTest
+    static partial class SelfTest
     {
         public static int Run()
         {
+            // 시험은 설정을 비웠다 되돌리므로, 쓰고 있는 NoVRC 의 설정으로는 하지 않는다
+            if (!Kit.Portable) { Cli.Err("selftest 는 포터블 폴더(portable 파일이 있는 곳)에서만 됩니다"); return 2; }
             var root = Path.Combine(Path.GetTempPath(), "NoVRC-selftest-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Environment.SetEnvironmentVariable("NOVRC_TESTROOT", root);
             int fail = 0;
-            int me = Process.GetCurrentProcess().Id;
-            bool other = Process.GetProcessesByName("NoVRC").Any(p => p.Id != me);
+            var fake = new FakeProcs(); Procs.Cur = fake;   // 진짜 프로그램은 켜지도 끄지도 않는다
             void Check(string name, bool ok) { Cli.Out((ok ? "PASS " : "FAIL ") + name); if (!ok) fail++; }
             string P(string rel) => Path.Combine(root, rel);
             void F(string rel) { var p = P(rel); Directory.CreateDirectory(Path.GetDirectoryName(p)); File.WriteAllText(p, "x"); }
-            var procs = new List<Process>();
             double kills0 = Kit.GetNum("stat.kills", 0), dels0 = Kit.GetNum("stat.deletes", 0);
-            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools", "pin.hash", "pin.salt", "pin.fail", "pin.failUntil", "lab.watchdog", "lab.watchdog.clean", "lab.hosts", "lab.firewall", "lab.ifeo" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
+            var keep = new[] { "hist.install", "hist.run", "hist.minutes", "hist.installFrom", "hist.runFrom", "grp.vr", "grp.addon", "grp.tools", "pin.hash", "pin.salt", "pin.fail", "pin.failUntil", "lab.watchdog", "lab.watchdog.clean", "lab.hosts", "lab.firewall", "lab.ifeo", "urge.at", "urge.do", "urge.told", "urge.n", "urge.ok", "urge.done", "urge.first", "urge.tasks", "urge.note", "keep.dirs", "apps.before" }.Concat(Apps.All.Select(x => "app." + x.Id)).ToDictionary(k => k, Kit.GetRaw);
             foreach (var k in keep.Keys) Kit.Set(k, null);
             Activity.Off = true;
             try
@@ -47,6 +47,7 @@ namespace NoVRC
                 Labs.Watchdog = false;
                 Check("실험실 › 자기 보호: 꺼져 있으면 안 켬", !Labs.ShouldRestart(999, false));
 
+                More(Check);
                 // ── 가짜 설치 ──
                 F(@"Steam\steamapps\common\VRChat\VRChat_Data\a.bin");
                 F(@"Steam\steamapps\appmanifest_438100.acf");
@@ -152,22 +153,14 @@ namespace NoVRC
                 Check("보호 폴더는 지우지 않음 (드라이브 · steamapps\\common · 시험 루트)", !Targets.SafeToDelete(@"C:\") && !Targets.SafeToDelete(P(@"Steam\steamapps\common")) && !Targets.SafeToDelete(root) && !Targets.SafeToDelete(P("Steam")) && Targets.SafeToDelete(P(@"Steam\steamapps\common\VRChat")));
 
                 // ── 끄기: VRChat.exe 와 VRChat 폴더 안의 launch.exe 만, 다른 곳의 launch.exe 는 그대로 ──
-                var ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
-                Process Spawn(string rel) { var p = P(rel); Directory.CreateDirectory(Path.GetDirectoryName(p)); File.Copy(ping, p, true); var pr = Process.Start(new ProcessStartInfo(p, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false }); procs.Add(pr); return pr; }
+                int Spawn(string rel, int ageS = 1) => fake.Add(P(rel), ageS);
                 var v = Spawn(@"Steam\steamapps\common\VRChat\VRChat.exe");
                 var l1 = Spawn(@"Steam\steamapps\common\VRChat\launch.exe");
                 var l2 = Spawn(@"Steam\steamapps\common\OtherGame\launch.exe");
-                System.Threading.Thread.Sleep(500);
                 var run = Guard.Running(false);
-                if (other) Cli.Out("SKIP 실행 중 찾기 · 끄기 — 다른 NoVRC 가드가 켜져 있어 가짜 VRChat 을 먼저 끕니다");
-                else
-                {
-                    Check("실행 중 찾기: VRChat · VRChat 폴더의 launch", run.Any(x => x.Pid == v.Id) && run.Any(x => x.Pid == l1.Id) && !run.Any(x => x.Pid == l2.Id));
-                    int k = Guard.KillAll(false);
-                    System.Threading.Thread.Sleep(300);
-                    Check("끄기: 2개 끄고 다른 게임의 launch 는 살아 있음", k >= 2 && v.HasExited && l1.HasExited && !l2.HasExited);
-                }
-                foreach (var p in new[] { v, l1 }) try { if (!p.HasExited) p.Kill(); p.WaitForExit(2000); } catch { }
+                Check("실행 중 찾기: VRChat · VRChat 폴더의 launch", run.Any(x => x.Pid == v) && run.Any(x => x.Pid == l1) && !run.Any(x => x.Pid == l2));
+                int killed = Guard.KillAll(false);
+                Check("끄기: 2개 끄고 다른 게임의 launch 는 살아 있음", killed == 2 && !fake.Alive(v) && !fake.Alive(l1) && fake.Alive(l2));
 
                 // ── 가드의 설치 감시 (게임만) ──
                 var sw = Guard.Sweep();
@@ -216,20 +209,19 @@ namespace NoVRC
                 var pa = Spawn(@"Elsewhere\AdvancedSettings.exe");               // 흔한 이름 + 폴더 밖 → 아님
                 var pu = Spawn(@"Elsewhere\Unity.exe");                          // '!Unity' + 폴더 밖 → 아님
                 var pu2 = Spawn(@"PF\Unity\Hub\Editor\2022.3.22f1\Editor\Unity.exe");
-                System.Threading.Thread.Sleep(500);
                 var rr = Apps.Running(m);
-                Check("실행 막기 찾기: 이름(vrserver) · 설치 폴더(SlimeVR 의 javaw) · 폴더 안 Unity", rr.Any(x => x.pid == pv.Id && x.app.Id == "steamvr") && rr.Any(x => x.pid == ps.Id && x.app.Id == "slimevr") && rr.Any(x => x.pid == pu2.Id && x.app.Id == "unity"));
-                Check("흔한 이름은 폴더 밖이면 그대로 (AdvancedSettings · Unity)", !rr.Any(x => x.pid == pa.Id || x.pid == pu.Id));
+                Check("실행 막기 찾기: 이름(vrserver) · 설치 폴더(SlimeVR 의 javaw) · 폴더 안 Unity", rr.Any(x => x.pid == pv && x.app.Id == "steamvr") && rr.Any(x => x.pid == ps && x.app.Id == "slimevr") && rr.Any(x => x.pid == pu2 && x.app.Id == "unity"));
+                Check("흔한 이름은 폴더 밖이면 그대로 (AdvancedSettings · Unity)", !rr.Any(x => x.pid == pa || x.pid == pu));
                 Apps.SetGroup(Group.VR, false);
-                Check("묶음을 끄면 막지 않음 (VR 끔 → vrserver 제외)", !Apps.Running(Apps.BuildMatcher(Apps.Blocked, fs)).Any(x => x.pid == pv.Id));
+                Check("묶음을 끄면 막지 않음 (VR 끔 → vrserver 제외)", !Apps.Running(Apps.BuildMatcher(Apps.Blocked, fs)).Any(x => x.pid == pv));
                 Apps.SetGroup(Group.VR, true);
                 Apps.Get("slimevr").On = false;
-                Check("앱 하나만 끄기 (SlimeVR 끔)", !Apps.Running(Apps.BuildMatcher(Apps.Blocked, fs)).Any(x => x.pid == ps.Id));
+                Check("앱 하나만 끄기 (SlimeVR 끔)", !Apps.Running(Apps.BuildMatcher(Apps.Blocked, fs)).Any(x => x.pid == ps));
                 Apps.Get("slimevr").On = true;
-                foreach (var (pid, _, _) in rr) Guard.Kill(pid);
-                System.Threading.Thread.Sleep(300);
-                Check("끄기: 막는 것만 꺼지고 나머지는 살아 있음", pv.HasExited && ps.HasExited && pu2.HasExited && !pa.HasExited && !pu.HasExited);
+                foreach (var (pid, _, _) in rr) Procs.Cur.Kill(pid);
+                Check("끄기: 막는 것만 꺼지고 나머지는 살아 있음", !fake.Alive(pv) && !fake.Alive(ps) && !fake.Alive(pu2) && fake.Alive(pa) && fake.Alive(pu));
 
+                MoreSafety(Check, P, F, R, fake);
                 var os = Apps.Remove(Fd("slimevr"), false);
                 Check("SlimeVR 지우기: 조용한 제거 프로그램 실행 + 데이터 · 드라이버 · 제거 항목 정리", !Directory.Exists(P(@"PF\SlimeVR Server")) && !Directory.Exists(P(@"Lib2\steamapps\common\SteamVR\drivers\slimevr")) && !Reg.Exists(R(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SlimeVR")) && os.Failed.Count == 0);
                 var ov = Apps.Remove(Apps.Detect(Apps.Get("steamvr")), false);
@@ -244,13 +236,12 @@ namespace NoVRC
                 var r2 = Targets.Remove(Targets.All(true));
                 Check("사진 포함 완전 삭제", r2.Removed == 1 && !Directory.Exists(P(@"Pictures\VRChat")));
                 var h2 = History.Read();
-                Check("다 지운 뒤에도 마지막 설치 · 실행 시각이 남음 (끈 시각이 실행으로)", h2.Install != null && Math.Abs((h2.Install.Value - instT).TotalSeconds) < 2 && h2.Run != null && (other || h2.Run.Value > logT) && h2.PlayMinutes == 125);
+                Check("다 지운 뒤에도 마지막 설치 · 실행 시각이 남음 (끈 시각이 실행으로)", h2.Install != null && Math.Abs((h2.Install.Value - instT).TotalSeconds) < 2 && h2.Run != null && h2.Run.Value > logT && h2.PlayMinutes == 125);
             }
             catch (Exception ex) { Cli.Err("ERROR " + ex); fail++; }
             finally
             {
                 Activity.Off = false;
-                foreach (var p in procs) try { if (!p.HasExited) p.Kill(); p.WaitForExit(2000); } catch { }
                 Kit.Set("stat.kills", kills0); Kit.Set("stat.deletes", dels0);
                 foreach (var kv in keep) Kit.Set(kv.Key, kv.Value);
                 try { Reg.DeleteTree(@"HKCU\Software\NoVRC-selftest"); } catch { }

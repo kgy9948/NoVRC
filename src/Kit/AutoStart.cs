@@ -40,6 +40,8 @@ namespace NowKit
         public string NoAdmin;
         /// <summary>로그인 전에는 내 계정의 보통 권한으로만 돔 (네트워크에서 접속을 받는 앱). 아니면 관리자 권한</summary>
         public bool BootLimited;
+        /// <summary>관리자 · 로그인 전 방식이 아직 여러 PC 에서 확인되지 않음 → 고르는 창에 (시험 중)</summary>
+        public bool Testing;
         /// <summary>예전 관리자 작업을 바꿀 방식</summary>
         public string OldTask = "admin-quiet";
         /// <summary>(관리자 쪽) 작업을 만든 뒤 · 치운 뒤 앱이 할 일 (예: 방화벽 규칙에 켜질 exe 를 더함)</summary>
@@ -326,6 +328,24 @@ namespace NowKit
         }
         static string _source, _dataDir;
 
+        /// <summary>여러 앱을 합친 앱이 켜질 때: 옛 이름의 로그인 자동 실행 값이 남아 있으면 지금 앱의 것으로 한 번 바꾸고 지움 (옛 앱이 따로 켜지지 않게).
+        /// 켜져 있던 것이 하나라도 있으면 켬. 작업 관리자에서 꺼 둔 것은 켜진 것으로 보지 않음. 옛 작업은 Repair 가 맡음</summary>
+        public static bool AdoptOld()
+        {
+            bool on = false;
+            try
+            {
+                if (Demo != null || Protected.IsCopy) return false;
+                foreach (var n in Kit.Meta.OldNames)
+                {
+                    string v = Sys.Run(n); if (v == null) continue;
+                    if (!Sys.RunOff(n) && Read().Mode == "off") { var w = Words(v); Sys.SetRun(App, Cmd(ModeOf(w) ?? Spec.OldRun(string.Join(" ", w.Skip(1))), DelayOf(w), ModeOf(w) == null ? !w.Contains("--tray") : w.Contains("--window"))); on = true; }
+                    Sys.SetRun(n, null); Kit.Log("옛 이름의 자동 실행 값을 이어받음: " + n + (on ? "" : " (꺼져 있었음)"));
+                }
+            }
+            catch (Exception ex) { Kit.Log("옛 자동 실행 이어받기 실패: " + ex.Message); }
+            return on;
+        }
         /// <summary>Run 값만 치움 (이 설치본을 가리킬 때만)</summary>
         public static void RemoveRun() { if (MyRun(Words(Sys.Run(App)))) Sys.SetRun(App, null); }
         static bool MyRun(List<string> w) => w.Count > 0 && (Protected.Same(w[0], GuiExe) || Protected.IsCopy && Protected.Same(w[0], Protected.CopySource ?? ""));
@@ -499,7 +519,7 @@ namespace NowKit
                 void Add(Control x, int left, int top) { x.Margin = new Padding(T.Dpi(left), T.Dpi(top), 0, 0); b.Body.Controls.Add(x); }
                 void Head(string s) => Add(new Label { Text = I18n.T(s), AutoSize = true, Font = t.Bold, ForeColor = t.Text, BackColor = Color.Transparent }, 0, 10);
                 void Sub(string s, int left, int top = 0) { var l = L.Text(I18n.T(s), true, 580 - left); if (left == 0) Add(l, 0, top); else Add(L.Stack(l), left, top); }   // 들여 쓴 글은 감싸서 창 폭을 넘지 않게
-                void Radio(string m, string text) { var c = new TCheck(text, true, "auto") { TabStop = true }; rs[m] = c; Add(c, 0, 5); var n = Note(m); if (n.Length > 0) Sub(n, 28); }
+                void Radio(string m, string text) { var c = new TCheck((I18n.T(text) + (Spec.Testing && m != "normal" && m != "off" ? " " + I18n.T("(시험 중)") : "")), true, "auto") { TabStop = true }; rs[m] = c; Add(c, 0, 5); var n = Note(m); if (n.Length > 0) Sub(n, 28); }
                 Radio("off", "끄기");
                 Head("로그인하면");
                 foreach (var m in Spec.Modes.Where(x => x != "boot")) Radio(m, m == "normal" ? "일반 실행" : m == "admin-quiet" ? "관리자 권한으로 조용히" : m == "admin-notify" ? "관리자 권한으로 켜고 알림 표시" : "켤 때마다 관리자 확인 창(UAC) 표시");

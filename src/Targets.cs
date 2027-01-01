@@ -96,9 +96,19 @@ namespace NoVRC
         }
 
         /// <summary>정말 VRChat 설치 폴더인가 — 엉뚱한 폴더를 지우지 않도록</summary>
-        public static bool IsGameDir(string d) =>
-            Directory.Exists(d) && (File.Exists(System.IO.Path.Combine(d, "VRChat.exe")) || Directory.Exists(System.IO.Path.Combine(d, "VRChat_Data"))
-                                    || System.IO.Path.GetFileName(d.TrimEnd('\\')).Equals("VRChat", StringComparison.OrdinalIgnoreCase) && d.IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) >= 0);
+        public static bool IsGameDir(string d)
+        {
+            if (!Directory.Exists(d)) return false;
+            var name = System.IO.Path.GetFileName(d.TrimEnd('\\'));
+            bool named = name.IndexOf("VRChat", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (Directory.Exists(System.IO.Path.Combine(d, "VRChat_Data")) || File.Exists(System.IO.Path.Combine(d, "VRChat.exe")))
+                // 이름이 다르면 VRChat 것만 든 폴더여야 한다 (여러 게임을 한 폴더에 둔 경우를 지킴)
+                return named || SafeFiles(d).All(f => !f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || GameExes.Contains(System.IO.Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase))
+                                && SafeDirs(d).All(x => GameDirs.Contains(System.IO.Path.GetFileName(x), StringComparer.OrdinalIgnoreCase));
+            return name.Equals("VRChat", StringComparison.OrdinalIgnoreCase) && d.IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+        static readonly string[] GameExes = { "VRChat", "launch", "start_protected_game", "UnityCrashHandler64", "UnityCrashHandler32", "EasyAntiCheat_EOS_Setup" };
+        static readonly string[] GameDirs = { "VRChat_Data", "EasyAntiCheat", "MonoBleedingEdge", "Plugins", "D3D12", "Tools" };
 
         /// <summary>게임 설치본 (가드가 자동으로 지우는 것)</summary>
         public static List<Target> Game()
@@ -122,7 +132,7 @@ namespace NoVRC
             {
                 var sw = System.IO.Path.Combine(lib, "Software");
                 if (Directory.Exists(sw))
-                    foreach (var d in SafeDirs(sw)) if (File.Exists(System.IO.Path.Combine(d, "VRChat.exe"))) Dir(d, I18n.T("Meta(Oculus) 설치 폴더"));
+                    foreach (var d in SafeDirs(sw)) if (File.Exists(System.IO.Path.Combine(d, "VRChat.exe")) && IsGameDir(d)) Dir(d, I18n.T("Meta(Oculus) 설치 폴더"));
                 var man = System.IO.Path.Combine(lib, "Manifests");
                 if (Directory.Exists(man))
                     foreach (var f in SafeFiles(man)) if (System.IO.Path.GetFileName(f).StartsWith("vrchat", StringComparison.OrdinalIgnoreCase)) Fil(f, I18n.T("Meta(Oculus) 설치 기록"));
@@ -164,7 +174,7 @@ namespace NoVRC
                         var kind = sub.Equals("Steam App " + SteamAppId, StringComparison.OrdinalIgnoreCase) || name.Trim().Equals("VRChat", StringComparison.OrdinalIgnoreCase) ? Kind.Data : Kind.Tools;
                         if (kind == Kind.Tools && !tools) continue;
                         var loc = Reg.Get(p, "InstallLocation");
-                        if (!string.IsNullOrEmpty(loc) && Directory.Exists(loc) && SafeToDelete(loc) && !t.Any(x => x.Path.Equals(loc.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+                        if (!string.IsNullOrEmpty(loc) && Directory.Exists(loc) && (kind == Kind.Data ? IsGameDir(loc) && SafeToDelete(loc) : OwnFolder(loc, Apps.Get("vcc"))) && !t.Any(x => x.Path.Equals(loc.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
                             t.Add(new Target { Kind = kind, Path = loc.TrimEnd('\\'), What = name, NeedsAdmin = admin });
                         t.Add(new Target { Kind = kind, Path = p, IsReg = true, What = I18n.F("'{0}' 제거 목록 항목", name), NeedsAdmin = admin });
                     }
@@ -198,25 +208,76 @@ namespace NoVRC
             return t.GroupBy(x => x.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
         }
 
-        /// <summary>드라이브 루트 · 사용자 폴더 · Windows · Program Files 같은 큰 폴더는 어떤 경우에도 지우지 않는다</summary>
+        /// <summary>중요한 폴더들. 이 자체도, 이것을 품은 폴더도 지우지 않는다</summary>
+        static IEnumerable<string> Important()
+        {
+            string F(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+            var up = F(Environment.SpecialFolder.UserProfile); var local = F(Environment.SpecialFolder.LocalApplicationData); var pf = F(Environment.SpecialFolder.ProgramFiles); var pd = F(Environment.SpecialFolder.CommonApplicationData);
+            var l = new List<string>
+            {
+                F(Environment.SpecialFolder.Windows), pf, F(Environment.SpecialFolder.ProgramFilesX86), F(Environment.SpecialFolder.CommonProgramFiles), F(Environment.SpecialFolder.CommonProgramFilesX86), System.IO.Path.Combine(pf, "WindowsApps"),
+                up, local, F(Environment.SpecialFolder.ApplicationData), System.IO.Path.Combine(up, @"AppData\LocalLow"), System.IO.Path.Combine(local, "Programs"), System.IO.Path.Combine(local, "Microsoft"), System.IO.Path.Combine(local, "Packages"),
+                F(Environment.SpecialFolder.DesktopDirectory), F(Environment.SpecialFolder.MyDocuments), F(Environment.SpecialFolder.MyPictures), F(Environment.SpecialFolder.MyMusic), F(Environment.SpecialFolder.MyVideos), System.IO.Path.Combine(up, "Downloads"),
+                F(Environment.SpecialFolder.CommonDesktopDirectory), F(Environment.SpecialFolder.CommonDocuments), F(Environment.SpecialFolder.Programs), F(Environment.SpecialFolder.CommonPrograms), F(Environment.SpecialFolder.Startup), F(Environment.SpecialFolder.CommonStartup),
+                pd, System.IO.Path.Combine(pd, "Microsoft"), System.IO.Path.GetTempPath(), TestRoot, Kit.DataDir, Kit.ExeDir,
+            };
+            foreach (var lib in SteamLibraries()) { var sa = System.IO.Path.Combine(lib, "steamapps"); l.Add(lib); l.Add(sa); l.Add(System.IO.Path.Combine(sa, "common")); l.Add(System.IO.Path.Combine(lib, "userdata")); }
+            l.AddRange(OculusLibraries().SelectMany(o => new[] { o, System.IO.Path.Combine(o, "Software") }));
+            return l.Where(x => !string.IsNullOrEmpty(x));
+        }
+
+        /// <summary>드라이브 · Windows · 사용자 폴더처럼 중요한 곳과 그것을 품은 폴더, 사용자가 지키기로 한 폴더는 어떤 경우에도 지우지 않는다</summary>
         public static bool SafeToDelete(string p)
         {
             try
             {
                 var full = System.IO.Path.GetFullPath(p).TrimEnd('\\');
-                if (full.Length <= 3) return false;
-                var deny = new[]
-                {
-                    Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    Environment.GetFolderPath(Environment.SpecialFolder.Desktop), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
-                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), System.IO.Path.GetTempPath(), TestRoot,
-                }.Where(x => !string.IsNullOrEmpty(x)).Select(x => x.TrimEnd('\\'));
-                if (deny.Any(d => d.Equals(full, StringComparison.OrdinalIgnoreCase))) return false;
-                foreach (var lib in SteamLibraries()) { if (lib.Equals(full, StringComparison.OrdinalIgnoreCase)) return false; var sa = System.IO.Path.Combine(lib, "steamapps"); if (sa.Equals(full, StringComparison.OrdinalIgnoreCase) || System.IO.Path.Combine(sa, "common").Equals(full, StringComparison.OrdinalIgnoreCase)) return false; }
-                return true;
+                if (full.Length <= 3 || full[1] != ':') return false;   // 드라이브 · 네트워크 자리
+                if (Paths.Inside(full, Environment.GetFolderPath(Environment.SpecialFolder.Windows)) || KeepFolders.Covers(full) || KeepFolders.Holds(full)) return false;
+                return !Important().Any(d => Paths.Inside(d.TrimEnd('\\'), full));
             }
             catch { return false; }
+        }
+
+        /// <summary>폴더 이름 하나 (경로 글자 · '.' · '..' 가 아닌 것)</summary>
+        public static bool PlainName(string n) => !string.IsNullOrWhiteSpace(n) && n.Trim(' ', '.').Length > 0 && n.IndexOfAny(new[] { '\\', '/', ':', '*', '?', '"', '<', '>', '|' }) < 0;
+
+        /// <summary>
+        /// 레지스트리가 가리키는 폴더가 정말 그 앱 혼자 쓰는 폴더인가. 틀린 값 하나로 남의 폴더를 지우거나 그 안의 프로그램을 끄지 않게:
+        /// 중요한 폴더가 아니고, 이름이 그 앱 이름이거나 그 앱의 실행 파일이 들어 있고, 다른 프로그램의 설치 폴더나 Unity 프로젝트가 안에 없어야 한다.
+        /// </summary>
+        public static bool OwnFolder(string dir, AppDef a)
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return false;
+            var d = Paths.Full(dir);
+            if (d == null || !Directory.Exists(d) || !SafeToDelete(d)) return false;
+            var name = System.IO.Path.GetFileName(d);
+            bool named = a.Uninst != null && a.Uninst.IsMatch(name) || a.Folder != null && a.Folder.IsMatch(name) || Flat(name) == Flat(a.Name);
+            if (!named && !a.Procs.Select(x => x.TrimStart('!')).Any(x => File.Exists(System.IO.Path.Combine(d, x + ".exe")) || File.Exists(System.IO.Path.Combine(d, "Editor", x + ".exe")))) return false;
+            foreach (var u in Apps.UninstallList())
+                if (u.Location.Length > 3 && !(a.Uninst != null && a.Uninst.IsMatch(u.Name)) && Paths.Full(u.Location) is string o && !o.Equals(d, StringComparison.OrdinalIgnoreCase) && Paths.Inside(o, d)) return false;
+            return !HoldsProject(d);
+        }
+        static string Flat(string s) => new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
+        /// <summary>안에 Unity 프로젝트가 있는가 (네 단계까지, 폴더 3000개까지만 봄). VCC 가 깔아 둔 견본은 세지 않음</summary>
+        public static bool HoldsProject(string dir)
+        {
+            var q = new Queue<(string d, int depth)>(); q.Enqueue((dir, 0)); int seen = 0;
+            while (q.Count > 0 && seen++ < 3000)
+            {
+                var (d, depth) = q.Dequeue();
+                if (File.Exists(System.IO.Path.Combine(d, @"ProjectSettings\ProjectVersion.txt")) || File.Exists(System.IO.Path.Combine(d, @"Packages\vpm-manifest.json"))) return true;
+                if (depth >= 4) continue;
+                foreach (var s in SafeDirs(d))
+                {
+                    var n = System.IO.Path.GetFileName(s);
+                    if (n.Equals("VRCTemplates", StringComparison.OrdinalIgnoreCase) || n.Equals("Data", StringComparison.OrdinalIgnoreCase) && System.IO.Path.GetFileName(d).Equals("Editor", StringComparison.OrdinalIgnoreCase)) continue;
+                    try { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; } catch { continue; }
+                    q.Enqueue((s, depth + 1));
+                }
+            }
+            return false;
         }
 
         public sealed class Result { public int Removed; public long Bytes; public List<string> Failed = new List<string>(); public bool NeedAdmin; }
@@ -236,6 +297,7 @@ namespace NoVRC
                     else
                     {
                         if (!SafeToDelete(x.Path)) throw new InvalidOperationException(I18n.T("보호된 폴더라 지우지 않았습니다"));
+                        if (!x.IsFile && HoldsProject(x.Path)) throw new InvalidOperationException(I18n.T("안에 Unity 프로젝트가 있어 지우지 않았습니다"));
                         if (x.IsFile) { File.SetAttributes(x.Path, FileAttributes.Normal); File.Delete(x.Path); }
                         else Fs.DeleteDir(x.Path);
                     }
@@ -314,7 +376,14 @@ namespace NoVRC
         public static int? GetInt(string path, string name) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k?.GetValue(name) is int i ? i : (int?)null; } catch { return null; } }
         public static string Get(string path, string name) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k?.GetValue(name) as string; } catch { return null; } }
         public static string[] SubKeys(string path) { try { using (var b = Open(path, false, out var s)) using (var k = b.OpenSubKey(s)) return k?.GetSubKeyNames() ?? new string[0]; } catch { return new string[0]; } }
-        public static void DeleteTree(string path) { using (var b = Open(path, true, out var s)) b.DeleteSubKeyTree(s, false); }
+        /// <summary>키 하나를 통째로. 경로가 짧거나 'Uninstall' · 'Classes' 같은 공용 자리면 지우지 않는다</summary>
+        public static void DeleteTree(string path)
+        {
+            var w = (path ?? "").Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
+            if (w.Length < 3 || new[] { "software", "classes", "uninstall", "currentversion", "windows", "microsoft", "services", "wow6432node" }.Contains(w[w.Length - 1].ToLowerInvariant())) throw new InvalidOperationException("protected key");
+            DeleteTreeCore(path);
+        }
+        static void DeleteTreeCore(string path) { using (var b = Open(path, true, out var s)) b.DeleteSubKeyTree(s, false); }
         public static void SetForTest(string path, string name, string value) { using (var b = Open(path, true, out var s)) using (var k = b.CreateSubKey(s)) k.SetValue(name ?? "", value); }
     }
 }

@@ -1,5 +1,43 @@
 # 변경 기록
 
+## 1.8.0 (2027-01-02) — 다짐 · Resolve
+- **다짐** (새 화면): 막는 것 말고 참는 것을 돕습니다. 모두 이 PC 안에만 남습니다
+  - **흔들릴 때 10분**: 하고 싶은 마음이 지나갈 때까지 10분을 세고, 그동안 할 일을 하나 골라 드립니다. 끝나면 지나갔는지 묻습니다. 켜 두면 '잠시 허용' 은 10분을 먼저 보낸 뒤에만 할 수 있습니다. 알림 영역 아이콘에서도 시작합니다
+  - **참은 날**: 날마다 참았는지, 시도를 막았는지, 했는지 달력으로 보고 며칠째 이어 왔는지 셉니다
+  - **자주 흔들리는 시간**: 막은 시도가 어느 요일 몇 시에 많은지 보여 드리고, 원하면 30분 전에 알려 드립니다
+  - **대신 할 일 · 나에게 한마디 · 목표**: 내 목록과 글, 목표 날수를 적어 둡니다. 한마디는 VRChat 을 막을 때 함께 나옵니다
+- **건드리지 않을 폴더** (설정): 다른 일에 쓰는 Unity 에디터나 작업 폴더를 넣어 두면 끄지도 지우지도 않습니다
+- 실험실 **친구 코드** (기본 꺼짐): 막기를 풀려면 친구의 인증 앱에 뜨는 6자리가 필요합니다. 인터넷도 계정도 쓰지 않습니다. 설정 파일을 직접 고치는 것까지는 막지 못합니다
+- 명령줄: `novrc urge` · `novrc days` · `novrc keep` · `novrc autostart`
+
+더 안전하게
+- 오래 열려 있던 Unity 에디터는 강제로 끄지 않습니다. 저장할 수 있게 닫기를 부탁합니다. 막는 동안 새로 켠 것은 예전처럼 바로 끕니다
+- Unity 프로젝트가 든 폴더, 다른 프로그램과 함께 쓰는 폴더, Windows 와 사용자 폴더는 어떤 경우에도 지우지 않습니다. 예전에는 Unity 설치 위치를 바꿨거나 제거 목록에 잘못된 위치가 적혀 있으면 그 폴더를 통째로 지울 수 있었습니다
+- 새로 설치한 NoVRC 를 처음 켰을 때 이미 있던 VR · 애드온 · 제작 도구는 저절로 지우지 않습니다. 켜지는 것만 막고, 지우기는 직접 누를 때만 합니다
+- 관리자 모드는 관리자만 바꿀 수 있는 폴더의 NoVRC 를 켭니다. 예전 방식이면 로그인할 때 저절로 바뀌거나 창 위에 '고치기' 가 나옵니다
+- 관리자 권한일 때 다른 프로그램이 바꿀 수 있는 제거 프로그램은 실행하지 않습니다
+- 원격 접속 프로그램과 Windows 자신의 프로그램은 끄지 않습니다
+- 디스크가 꽉 찼을 때도 hosts 파일과 기록이 잘리지 않습니다
+
+---
+- **Resolve** (new page) helps you hold out, beyond blocking. Everything stays on this PC
+  - **10 minutes when tempted**: counts 10 minutes until the urge passes and picks something else to do. At the end it asks whether it passed. If you like, VRChat can be allowed for a while only after waiting the 10 minutes. You can also start it from the notification area
+  - **Days you held out**: a calendar of days held out, attempts blocked and days played, with your days in a row
+  - **When you are tempted most**: shows on which weekday and hour attempts were blocked, and reminds you 30 minutes before if you want
+  - **Instead of VRChat, a note to myself, a goal**: your own list, words and number of days. The note also shows when VRChat is blocked
+- **Folders to leave alone** (Settings): a Unity editor or work folder you use for other things is neither closed nor removed
+- Labs: **Friend code** (off by default). Weakening the block needs the 6 digits from a friend's authenticator app. No internet or account. It cannot stop you from editing the settings file
+- Command line: `novrc urge`, `novrc days`, `novrc keep`, `novrc autostart`
+
+Safer
+- A Unity editor that has been open for a while is no longer forced to close. It is asked to close so you can save. One started while blocking is on is still closed right away
+- Folders with a Unity project, folders shared with other programs, and Windows or user folders are never removed. Before, a changed Unity install location or a wrong location in the list of installed apps could remove the whole folder
+- VR programs, add-ons and creator tools that were already there when you first start a newly installed NoVRC are not removed automatically. They are only kept from starting, and removed when you choose to
+- Administrator mode starts a copy of NoVRC in a folder only administrators can change. The old way is replaced at sign-in, or a Fix button appears at the top of the window
+- As administrator, NoVRC does not run uninstallers other programs can change
+- Remote access programs and Windows' own programs are never closed
+- A full disk no longer cuts off the hosts file or the records
+
 ## 1.7.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
 - NoVRC 창이 최대화 · 최소화했다가 돌아올 때마다 길어져 아래쪽이 화면 밖으로 나가던 문제를 고쳤습니다
 - 앱 안에서 업데이트하면 지금 쓰는 NoVRC 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다

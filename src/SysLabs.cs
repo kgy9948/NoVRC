@@ -164,7 +164,16 @@ namespace NoVRC
         {
             var attr = File.Exists(p) ? File.GetAttributes(p) : FileAttributes.Normal;
             if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(p, attr & ~FileAttributes.ReadOnly);
-            try { File.WriteAllText(p, text, Raw); }
+            try
+            {
+                // 먼저 자리를 늘려 보고(공간이 없으면 여기서 멈춤, 원래 글은 그대로) 덮어쓴 다음 남는 끝을 자른다
+                var b = Raw.GetBytes(text);
+                using (var f = new FileStream(p, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read))
+                {
+                    long old = f.Length; if (b.Length > old) try { f.SetLength(b.Length); } catch { f.SetLength(old); throw; }
+                    f.Write(b, 0, b.Length); f.Flush(true); f.SetLength(b.Length);
+                }
+            }
             finally { if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(p, attr); }
         }
 
@@ -338,6 +347,7 @@ namespace NoVRC
             var target = args.Length > 1 ? args[1] : "VRChat.exe";
             try
             {
+                Days.Tried(); Days.Save(true);
                 Activity.Add("kill", string.Format("VRChat 실행을 시작 전에 막았습니다 ({0})", Path.GetFileName(target)));
                 Kit.Set("stat.kills", Kit.GetNum("stat.kills", 0) + 1);
             }

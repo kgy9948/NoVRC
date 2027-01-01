@@ -209,14 +209,14 @@ namespace NoVRC
         {
             bool adm = AdminMode.On;
             var c = new TCard("시작");
-            KitForm.Full(c, Check("Windows 에 로그인하면 알림 영역에서 시작 (권장)", adm || MainForm.AutoRun, v => MainForm.SetAutoRun(this, v), !adm));
+            KitForm.Full(c, Check("Windows 에 로그인하면 알림 영역에서 시작 (권장)", adm || AdminMode.AutoRun, v => MainForm.SetAutoRun(this, v), !adm));
             if (adm) KitForm.Full(c, Sub("관리자 모드가 켜져 있어 로그인할 때 작업 스케줄러로 관리자 권한으로 시작합니다."));
             KitForm.Full(c, Check("조용한 모드 — 알림 영역 아이콘 · 알림을 숨기고 VRChat 만 막기", MainForm.Quiet, v => { MainForm.SetQuiet(this, v); return true; }));
             KitForm.Full(c, Sub("조용한 모드에서는 창을 닫으면 아무것도 보이지 않습니다. NoVRC 를 다시 실행하거나 novrc show 로 창을 엽니다."));
             f.Controls.Add(c);
 
             var a = new TCard("관리자 모드");
-            KitForm.Full(a, Check("관리자 모드 — 로그인할 때 관리자 권한으로 시작 (서비스로 도는 VR 프로그램까지 막기)", adm, v => MainForm.SetAdminMode(this, v, false)));
+            KitForm.Full(a, Check("관리자 모드 — 로그인할 때 관리자 권한으로 시작 (서비스로 도는 VR 프로그램까지 막기)", adm, v => MainForm.SetAdminMode(this, v)));
             KitForm.Full(a, Sub("Meta Horizon Link · Virtual Desktop 처럼 서비스로 도는 프로그램은 관리자 권한이 있어야 멈출 수 있습니다. 서비스 · 드라이버를 설치하지 않고 작업 스케줄러만 씁니다."));
             KitForm.Full(a, Sub("켜거나 끄면 그때 권한 요청(UAC)이 뜹니다. 필요 없으면 꺼 둔 채로 두세요."));
             f.Controls.Add(a);
@@ -321,7 +321,7 @@ namespace NoVRC
             string th = Kit.Get("theme", "auto"), lang = Kit.Get("lang", "auto");
             KitForm.Row(c, "테마", L.Text(I18n.T(Kit.ThemeLabel(th))));
             KitForm.Row(c, "언어", L.Text(lang == "ko" ? "한국어" : lang == "en" ? "English" : I18n.T("자동 (Windows 언어)")));
-            KitForm.Row(c, "로그인 때 시작", L.Text(adm ? I18n.T("켜짐 (관리자 모드)") : OnOff(MainForm.AutoRun)));
+            KitForm.Row(c, "로그인 때 시작", L.Text(adm ? I18n.T("켜짐 (관리자 모드)") : OnOff(AdminMode.AutoRun)));
             KitForm.Row(c, "조용한 모드", L.Text(OnOff(MainForm.Quiet)));
             KitForm.Row(c, "가드", L.Text(OnOff(Guard.On)));
             KitForm.Row(c, "설치되면 지우기", L.Text(OnOff(Guard.AutoDelete)));

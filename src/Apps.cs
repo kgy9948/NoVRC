@@ -25,6 +25,10 @@ namespace NoVRC
         public Regex Uninst, Publisher;
         public string[] Paths = new string[0];        // %APPDATA% %LOCALAPPDATA% %PROFILE% %STEAM% %STEAMVR% 로 시작
         public string Appx;                           // Store 앱 이름 (Get-AppxPackage -Name)
+        /// <summary>설치 폴더 이름의 모양 (제거 목록 이름과 다를 때). 둘 다 안 맞으면 그 폴더에 이 앱의 실행 파일이 있어야 한다</summary>
+        public Regex Folder;
+        /// <summary>저장하지 않은 작업이 있을 수 있는 프로그램의 실행 파일 이름: 켠 지 오래됐으면 강제로 끄지 않고 닫기를 부탁한다</summary>
+        public string Work;
         public bool On { get => Kit.GetBool("app." + Id, true); set => Kit.Set("app." + Id, value); }
     }
 
@@ -93,6 +97,7 @@ namespace NoVRC
             new AppDef { Id = "alcom", Name = "ALCOM (vrc-get)", Group = Group.Tools, Uninst = R(@"^(ALCOM|vrc-get-gui)\b"),
                 Procs = new[] { "ALCOM", "alcom", "vrc-get-gui", "vrc-get" }, Paths = new[] { @"%LOCALAPPDATA%\com.anatawa12.vrc-get", @"%APPDATA%\com.anatawa12.vrc-get" } },
             new AppDef { Id = "unity", Name = "Unity · Unity Hub", Group = Group.Tools, Uninst = R(@"^Unity( Hub\b| \d{4}\.\d)"), Publisher = R(@"^Unity Technologies"),
+                Folder = R(@"^(Unity( Hub)?|(Unity )?\d{4}\.\d+\.\d+\w*)$"), Work = "Unity",
                 Procs = new[] { "Unity Hub", "!Unity", "!Unity.Licensing.Client", "!UnityPackageManager" },
                 Paths = new[] { @"%APPDATA%\UnityHub", @"%LOCALAPPDATA%\UnityHub", @"%APPDATA%\Unity", @"%LOCALAPPDATA%\Unity" }, NoteKo = "Unity 에디터 전부 — VRChat 말고 다른 Unity 작업도 막힙니다" },
         };
@@ -180,7 +185,7 @@ namespace NoVRC
         public static Found Detect(AppDef a, bool withAppx = false)
         {
             var f = new Found { App = a };
-            void Dir(string d) { if (!string.IsNullOrEmpty(d) && Directory.Exists(d) && Targets.SafeToDelete(d) && !f.Dirs.Any(x => x.Equals(d.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) f.Dirs.Add(d.TrimEnd('\\')); }
+            void Dir(string d) { if (Targets.OwnFolder(d, a) && !f.Dirs.Any(x => x.Equals(d.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) f.Dirs.Add(d.TrimEnd('\\')); }
 
             // Steam (설치 기록의 이름까지 맞을 때만 — 다른 게임을 지우지 않도록)
             foreach (var (id, rx) in a.Steam)
@@ -191,10 +196,10 @@ namespace NoVRC
                     if (!File.Exists(acf)) continue;
                     var (dir, name) = Acf(acf);
                     if (!rx.IsMatch(name)) { Kit.Log("Steam " + id + " 이름이 맞지 않아 건너뜀: " + name); continue; }
-                    if (dir.Length > 0 && dir.IndexOfAny(new[] { '\\', '/', ':' }) < 0)
+                    if (Targets.PlainName(dir))
                     {
                         var d = Path.Combine(sa, "common", dir);
-                        if (Directory.Exists(d)) { f.Files.Add(new Target { Kind = Kind.Game, Path = d, What = a.Name + " — " + I18n.T("Steam 설치 폴더") }); Dir(d); }
+                        if (Directory.Exists(d)) { f.Files.Add(new Target { Kind = Kind.Game, Path = d, What = a.Name + " — " + I18n.T("Steam 설치 폴더") }); if (Targets.SafeToDelete(d) && !f.Dirs.Contains(d)) f.Dirs.Add(d); }
                     }
                     f.Files.Add(new Target { Kind = Kind.Game, Path = acf, IsFile = true, What = a.Name + " — " + I18n.T("Steam 설치 기록") });
                     foreach (var sub in new[] { "downloading", "temp", "shadercache", @"workshop\content" })
@@ -228,12 +233,12 @@ namespace NoVRC
                 else if (File.Exists(x)) f.Files.Add(new Target { Kind = Kind.Data, Path = x, IsFile = true, What = a.Name + " — " + I18n.T("설정 파일") });
             }
 
-            // Unity Hub 의 '에디터 설치 위치'를 바꾼 경우
+            // Unity Hub 의 '에디터 설치 위치'를 바꾼 경우: 에디터가 든 버전 폴더만 (그 옆에는 프로젝트가 있을 수 있음)
             if (a.Id == "unity")
                 try
                 {
                     var j = Path.Combine(Targets.AppDataDir ?? "", @"UnityHub\secondaryInstallPath.json");
-                    if (File.Exists(j)) { var p = File.ReadAllText(j).Trim().Trim('"').Replace(@"\\", @"\"); if (p.Length > 3 && Directory.GetDirectories(p).Any(d => File.Exists(Path.Combine(d, @"Editor\Unity.exe")))) Dir(p); }
+                    if (File.Exists(j)) { var p = File.ReadAllText(j).Trim().Trim('"').Replace(@"\\", @"\"); if (p.Length > 3) foreach (var d in Directory.GetDirectories(p).Where(d => File.Exists(Path.Combine(d, @"Editor\Unity.exe")))) Dir(d); }
                 }
                 catch { }
 
@@ -242,6 +247,18 @@ namespace NoVRC
 
             if (withAppx && a.Appx != null && Targets.TestRoot == null) f.Appx = AppxInstalled(a.Appx);
             return f;
+        }
+
+        // ── NoVRC 보다 먼저 있던 프로그램 ──
+        /// <summary>새로 설치한 NoVRC 를 처음 켰을 때 이미 있던 프로그램은 묻지 않고 지우지 않는다 (켜지는 것만 막음). 한 번 사라졌다 다시 설치되면 지운다</summary>
+        public static bool WasThere(AppDef a) => Kit.Get("apps.before", "").Split(',').Contains(a.Id);
+        public static void NoteThere(List<Found> now)
+        {
+            var v = Kit.Get("apps.before", "");
+            if (v == "?") { Kit.Set("apps.before", string.Join(",", now.Where(f => f.Installed).Select(f => f.App.Id))); return; }   // '?' = 처음 켬 (Program)
+            if (v.Length == 0) return;
+            var left = v.Split(',').Where(id => now.Any(f => f.App.Id == id && f.Installed)).ToList();
+            if (left.Count != v.Split(',').Length) Kit.Set("apps.before", left.Count == 0 ? null : string.Join(",", left));
         }
 
         public static List<Found> DetectAll(bool withAppx = false) => All.Select(a => Detect(a, withAppx)).ToList();
@@ -296,24 +313,21 @@ namespace NoVRC
         public static List<(int pid, string name, AppDef app)> Running(Matcher m) { lock (_paths) return RunningLocked(m); }
         static List<(int pid, string name, AppDef app)> RunningLocked(Matcher m)
         {
-            var r = new List<(int, string, AppDef)>();
-            Process[] ps; try { ps = Process.GetProcesses(); } catch { return r; }
+            var r = new List<(int pid, string name, AppDef app)>();
             var alive = new HashSet<int>();
-            foreach (var p in ps)
-                using (p)
-                {
-                    int pid; string name;
-                    try { pid = p.Id; name = p.ProcessName; } catch { continue; }
-                    alive.Add(pid);
-                    if (pid <= 4) continue;
-                    if (m.Names.TryGetValue(name, out var a)) { r.Add((pid, name, a)); continue; }
-                    if (Skip.Contains(name) || m.Dirs.Count == 0 && !m.PathNames.ContainsKey(name)) continue;
-                    if (!_paths.TryGetValue(pid, out var path)) { path = Guard.ImagePath(pid) ?? ""; _paths[pid] = path; }
-                    if (path.Length == 0) continue;
-                    foreach (var (dir, app) in m.Dirs)
-                        if (path.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) { r.Add((pid, name, app)); a = app; break; }
-                    if (a == null && m.PathNames.TryGetValue(name, out var pa) && m.Dirs.Any(d => d.app == pa && path.StartsWith(d.dir, StringComparison.OrdinalIgnoreCase))) r.Add((pid, name, pa));
-                }
+            foreach (var (pid, name) in Procs.Cur.All())
+            {
+                alive.Add(pid);
+                if (pid <= 4) continue;
+                bool named = m.Names.TryGetValue(name, out var a);
+                if (!named && (Skip.Contains(name) || m.Dirs.Count == 0 && !m.PathNames.ContainsKey(name))) continue;
+                if (!_paths.TryGetValue(pid, out var path)) { path = Procs.Cur.PathOf(pid) ?? ""; _paths[pid] = path; }
+                if (Procs.Never(pid, name, path)) continue;
+                if (named) { r.Add((pid, name, a)); continue; }
+                if (path.Length == 0) continue;
+                foreach (var (dir, app) in m.Dirs)
+                    if (path.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) { r.Add((pid, name, app)); break; }
+            }
             foreach (var dead in _paths.Keys.Where(k => !alive.Contains(k)).ToList()) _paths.Remove(dead);
             return r;
         }
@@ -382,6 +396,8 @@ namespace NoVRC
             {
                 cmd = u.Command ?? "";
                 var msi = Regex.Match(cmd, @"msiexec(\.exe)?\s.*?(\{[0-9A-F\-]{36}\})", RegexOptions.IgnoreCase);
+                // 이름만 같은 항목이 엉뚱한 제품 번호를 적어 두었으면 지우지 않는다 (MSI 의 항목 이름은 늘 자기 제품 번호)
+                if (msi.Success && u.Key != null && u.Key.IndexOf(msi.Groups[2].Value, StringComparison.OrdinalIgnoreCase) < 0) return null;
                 if (msi.Success) return ("msiexec.exe", "/x " + msi.Groups[2].Value + " /qn /norestart");
                 var exe0 = ExePart(cmd); var n = Path.GetFileName(exe0).ToLowerInvariant();
                 var rest0 = cmd.Substring(Math.Min(cmd.Length, cmd.IndexOf(exe0, StringComparison.OrdinalIgnoreCase) + exe0.Length + (cmd.StartsWith("\"") ? 1 : 0))).Trim();
@@ -395,6 +411,13 @@ namespace NoVRC
             return (exe, rest);
         }
 
+        /// <summary>이 제거 명령을 지금 권한으로 실행해도 되는가. 일반 권한이면 늘 됨. 관리자면: 모든 사용자용 목록에 있고, 파일을 관리자만 바꿀 수 있고, MSI 는 그 항목 자신의 제품일 때만</summary>
+        public static bool Trusted(Uninstaller u, string exe, bool admin, Func<string, bool> locked)
+        {
+            if (!admin) return true;
+            return u.Machine && locked(exe);
+        }
+
         public sealed class Outcome { public int Done; public List<string> Failed = new List<string>(); public bool NeedAdmin; public long Bytes; }
 
         /// <summary>앱 하나 지우기: 끄기 → 서비스 멈춤 → 제거 프로그램 → Store 앱 → 남은 폴더 · 데이터</summary>
@@ -402,7 +425,9 @@ namespace NoVRC
         {
             var o = new Outcome();
             var a = f.App;
-            foreach (var (pid, _, _) in Running(BuildMatcher(new[] { a }, new List<Found> { f }))) Guard.Kill(pid);
+            var open = Running(BuildMatcher(new[] { a }, new List<Found> { f }));
+            if (Guard.Working(a, open)) { o.Failed.Add(a.Name + " — " + I18n.T("열려 있어 지우지 않았습니다. 작업을 저장하고 닫은 뒤 다시 해 주세요")); return o; }
+            foreach (var (pid, _, _) in open) Procs.Cur.Kill(pid);
             if (Kit.IsAdmin) BlockServices(f);
 
             foreach (var u in f.Uninstallers)
@@ -410,10 +435,14 @@ namespace NoVRC
                 var q = QuietCommand(u, interactive);
                 if (q == null) { o.Failed.Add(u.Name + " — " + I18n.T("조용히 지우는 방법을 몰라 건너뜀 (직접 '지우기'를 누르세요)")); continue; }
                 if (u.Machine && !Kit.IsAdmin && !interactive) { o.NeedAdmin = true; o.Failed.Add(u.Name + " — " + I18n.T("관리자 권한 필요")); continue; }
+                var exe = q.Value.exe.Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase) ? Kit.SystemExe("msiexec.exe") : q.Value.exe;
+                // 관리자 권한인 NoVRC 가 일반 프로그램이 적어 둔 명령 · 바꿔치기할 수 있는 파일을 그대로 실행하지 않게
+                if (!Trusted(u, exe, Kit.IsAdmin, p => Protected.Check(p, false, out _))) { o.Failed.Add(u.Name + " — " + I18n.T("다른 프로그램이 바꿀 수 있는 제거 프로그램이라 관리자 권한으로 실행하지 않았습니다. Windows 설정의 앱 목록에서 지워 주세요")); continue; }
+                if (!Path.IsPathRooted(exe)) { o.Failed.Add(u.Name + " — " + I18n.T("제거 프로그램의 자리를 알 수 없습니다")); continue; }
                 try
                 {
-                    if (!File.Exists(q.Value.exe) && !q.Value.exe.Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase)) throw new FileNotFoundException(q.Value.exe);
-                    var psi = new ProcessStartInfo(q.Value.exe, q.Value.args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+                    if (!File.Exists(exe)) throw new FileNotFoundException(exe);
+                    var psi = new ProcessStartInfo(exe, q.Value.args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
                     if (u.Machine && !Kit.IsAdmin) psi.Verb = "runas";
                     var p = Process.Start(psi);
                     if (p != null && !p.WaitForExit(10 * 60_000)) throw new System.TimeoutException(I18n.T("10분 안에 끝나지 않았습니다"));
@@ -449,6 +478,7 @@ namespace NoVRC
         {
             var parts = new List<string>();
             if (f.Installed) parts.Add(I18n.T("설치됨")); else if (f.Files.Count > 0) parts.Add(I18n.T("데이터만 남음")); else parts.Add(I18n.T("없음"));
+            if (f.Installed && WasThere(f.App)) parts.Add(I18n.T("원래 있던 것이라 저절로 지우지 않음"));
             if (f.Services.Count > 0) parts.Add(I18n.F("서비스 {0}", f.Services.Count));
             return string.Join(" · ", parts);
         }

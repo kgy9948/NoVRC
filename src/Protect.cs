@@ -68,20 +68,28 @@ namespace NoVRC
                 Dialogs.Info(owner, I18n.F("잠금 기간이라 바꿀 수 없습니다 — {0} 까지 (실험실 › 잠금 기간)", Labs.LockUntil.Value.ToString("yyyy-MM-dd HH:mm")), what);
                 return false;
             }
-            if (!HasPin) return true;
-            var s = Dialogs.Input(owner, I18n.F("{0} — 잠금 비밀번호를 넣으세요.", I18n.T(what)), "", "잠금 비밀번호", true);
-            if (s == null) return false;
-            var err = TryPin(s);
-            if (err == null) return true;
-            Dialogs.Error(owner, err);
-            return false;
+            if (HasPin)
+            {
+                var s = Dialogs.Input(owner, I18n.F("{0} — 잠금 비밀번호를 넣으세요.", I18n.T(what)), "", "잠금 비밀번호", true);
+                if (s == null) return false;
+                var err = TryPin(s);
+                if (err != null) { Dialogs.Error(owner, err); return false; }
+            }
+            if (Friend.On)
+            {
+                var s = Dialogs.Input(owner, I18n.F("{0} — 친구의 인증 앱에 뜨는 6자리를 넣으세요.", I18n.T(what)), "", "친구 코드");
+                if (s == null) return false;
+                var err = Friend.Try(s);
+                if (err != null) { Dialogs.Error(owner, err); return false; }
+            }
+            return true;
         }
 
         /// <summary>명령줄: --pin 값 또는 물어보기</summary>
         public static bool CliAllow(string[] argv)
         {
             if (Labs.LockActive) { Cli.Err(I18n.F("잠금 기간이라 바꿀 수 없습니다 — {0} 까지 (실험실 › 잠금 기간)", Labs.LockUntil.Value.ToString("yyyy-MM-dd HH:mm"))); return false; }
-            if (!HasPin) return true;
+            if (!HasPin) return CliFriend(argv);
             int i = Array.FindIndex(argv, a => a == "--pin");
             string pin = i >= 0 && i + 1 < argv.Length ? argv[i + 1] : null;
             if (pin == null)
@@ -92,6 +100,18 @@ namespace NoVRC
             }
             var err = TryPin(pin);
             if (err != null) Cli.Err(err);
+            return err == null && CliFriend(argv);
+        }
+        static bool CliFriend(string[] argv)
+        {
+            if (!Friend.On) return true;
+            int i = Array.IndexOf(argv, "--code"); var c = i >= 0 && i + 1 < argv.Length ? argv[i + 1] : null;
+            if (c == null)
+            {
+                if (Console.IsInputRedirected) { Cli.Err("친구 코드가 필요합니다 (--code <6자리>)"); return false; }
+                Console.Write(I18n.T("친구 코드: ")); c = Console.ReadLine();
+            }
+            var err = Friend.Try(c); if (err != null) Cli.Err(err);
             return err == null;
         }
 

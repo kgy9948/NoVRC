@@ -36,7 +36,7 @@ namespace NoVRC
                     if (fi.Length > 600 * 1024)
                     {
                         var keep = File.ReadAllLines(FilePath, Encoding.UTF8);
-                        if (keep.Length > Max) File.WriteAllLines(FilePath, keep.Skip(keep.Length - Max), new UTF8Encoding(false));
+                        if (keep.Length > Max) Safe.Write(FilePath, string.Join(Environment.NewLine, keep.Skip(keep.Length - Max)) + Environment.NewLine);
                     }
                 }
             }
@@ -83,6 +83,7 @@ namespace NoVRC
                 case "lock": return I18n.T("잠금 기간");
                 case "allowance": return I18n.T("허용 시간");
                 case "lab": return I18n.T("실험실");
+                case "urge": return I18n.T("다짐");
                 default: return k;
             }
         }
@@ -93,10 +94,11 @@ namespace NoVRC
             var list = Read();
             var sb = new StringBuilder();
             sb.AppendLine(I18n.T("시각") + "," + I18n.T("종류") + "," + I18n.T("내용"));
-            string Q(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
+            // 표 프로그램이 식으로 읽는 첫 글자(= + - @)는 앞에 ' 를 붙여 글로 (앱 이름 · 파일 이름이 섞일 수 있음)
+            string Q(string s) { s = s ?? ""; if (s.Length > 0 && "=+-@".IndexOf(s[0]) >= 0) s = "'" + s; return "\"" + s.Replace("\"", "\"\"") + "\""; }
             foreach (var e in list.AsEnumerable().Reverse())
                 sb.AppendLine(e.At.ToString("yyyy-MM-dd HH:mm:ss") + "," + Q(KindName(e.Kind)) + "," + Q(I18n.T(e.Text)));
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
+            Safe.Write(path, sb.ToString(), new UTF8Encoding(true));
             return list.Count;
         }
     }

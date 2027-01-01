@@ -13,14 +13,20 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using NowKit.Themes;
 using NowKit.UI;
 
 namespace NowKit
 {
+    /// <summary>테마 · 언어 · 배율이 바뀌면 창을 새로 만드는 대신, 같은 창 안에서 내용만 다시 만들 수 있는 창. false 를 돌려주면 창을 바꿔 끼운다</summary>
+    public interface IRebuildHere { bool RebuildHere(); }
     /// <summary>앱 정보 + 9가지 성격 (관리자 · 자동 실행 · 런처 실행 · 런처 관리 · 런처 업데이트 · 자체 업데이트 · 추가 테마 · 클로드 테마 · CLI)</summary>
     public sealed class AppMeta
     {
         public string Name, Repo, DescKo, DescEn;
+        /// <summary>화면에 보이는 이름 (띄어쓰기가 있는 앱. 기본 = Name) · 라이선스</summary>
+        public string Title { get => _title ?? Name; set => _title = value; } string _title;
+        public string License = "MIT";
         public Color Brand;
         /// <summary>어두운 테마의 포인트 색 (정하면 Brand = 밝은 테마, 둘 다 섞지 않고 그대로 씀)</summary>
         public Color BrandDark;
@@ -31,12 +37,12 @@ namespace NowKit
         public string AssetPrefix;
         /// <summary>Windows 와 함께 시작하는 방식 (없으면 자동 실행이 없는 앱)</summary>
         public AutoStartSpec Auto;
-        /// <summary>화면에 보이는 이름</summary>
-        public string Title => Name;
         /// <summary>창 없이 알림 영역으로 켜는 인자 (예: "--tray"). 알림 영역에 있을 때 업데이트하면 이것으로 다시 켬</summary>
         public string TrayArg;
         /// <summary>이 앱의 옛 이름들 (최근 것부터). 설정 · 자동 실행 · 업데이트를 이어받음 (TakeOver.cs). 이름을 바꾼 적이 없으면 비워 둠</summary>
         public string[] OldNames = new string[0];
+        /// <summary>여러 옛 앱을 하나로 합친 앱: 설정 폴더를 처음 쓸 때 스스로 가져옴 (폴더, 옛 폴더들이 있는 곳 — 포터블이면 null). 정하면 TakeOver.Folder 는 부르지 않고 옛 폴더도 지우지 않음</summary>
+        public Action<string, string> TakeIn;
     }
 
     public static class Kit
@@ -62,12 +68,21 @@ namespace NowKit
             get
             {
                 if (_data != null) return _data;
+                if (Meta.TakeIn != null)
+                {
+                    string apps = Path.Combine(AppRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NAMU.LABS"), cp = Meta.Auto != null ? Protected.CopyData : null, d = cp ?? (Portable ? Path.Combine(ExeDir, "data") : Path.Combine(apps, Meta.Name));
+                    bool own = !string.Equals(Path.GetDirectoryName(d), apps, StringComparison.OrdinalIgnoreCase);
+                    try { Directory.CreateDirectory(d); } catch { }
+                    Meta.TakeIn(d, own ? null : apps); return _data = d;
+                }
                 _data = Meta.Auto != null && Protected.CopyData is string cd ? cd : Portable ? Path.Combine(ExeDir, "data") : Moved(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Meta.Name);
                 try { Directory.CreateDirectory(_data); } catch { }
                 return _data;
             }
         }
         static string _data;
+        /// <summary>(시험용) %APPDATA% 대신 쓸 폴더</summary>
+        public static string AppRoot;
         /// <summary>폴더\NAMU.LABS\이름. 옛 이름의 폴더만 있으면 새 이름으로 옮긴 뒤의 폴더 (%LOCALAPPDATA% 를 따로 쓰는 앱도 이것으로)</summary>
         public static string Moved(string root, string name)
         {
@@ -112,7 +127,14 @@ namespace NowKit
                 try { if (File.Exists(SetPath)) t = File.GetLastWriteTimeUtc(SetPath); } catch { }
                 if (_set != null && t == _setTime) return _set;
                 Dictionary<string, object> d = null;
-                try { d = File.Exists(SetPath) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath, Encoding.UTF8))) : null; } catch { d = null; }
+                for (int i = 0; i < 4 && d == null && File.Exists(SetPath); i++) { if (i > 0) Thread.Sleep(30); try { d = MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath, Encoding.UTF8))); } catch (IOException) { } catch { break; } if (_set != null) break; }
+                if (d == null && _set == null && File.Exists(SetPath))
+                {
+                    // 처음 읽는데 깨져 있음 (쓰는 도중에 PC 가 꺼진 것 등): 깨진 것은 남겨 두고, 바로 전에 저장한 것으로
+                    try { File.Copy(SetPath, SetPath + ".broken", true); } catch { }
+                    try { if (File.Exists(SetPath + ".bak")) d = MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath + ".bak", Encoding.UTF8))); } catch { }
+                    Log("설정 파일이 깨져 있어 " + (d != null ? "바로 전에 저장한 것으로 이어 갑니다" : "처음 값으로 시작합니다"));
+                }
                 if (d != null || _set == null) _set = d ?? new Dictionary<string, object>();   // 읽다 실패하면 (쓰는 중) 지금 것을 유지
                 _setTime = t;
                 return _set;
@@ -128,8 +150,10 @@ namespace NowKit
             try
             {
                 string tmp = SetPath + ".tmp";
-                File.WriteAllText(tmp, MiniJson.Write(S), new UTF8Encoding(false));
-                if (File.Exists(SetPath)) File.Replace(tmp, SetPath, null); else File.Move(tmp, SetPath);
+                var b = new UTF8Encoding(false).GetBytes(MiniJson.Write(S));
+                using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }      // 바꿔 넣기 전에 디스크까지: 전원이 나가도 빈 파일이 되지 않게
+                if (!File.Exists(SetPath)) File.Move(tmp, SetPath);
+                else for (int i = 0; ; i++) try { File.Replace(tmp, SetPath, SetPath + ".bak"); break; } catch (IOException) when (i < 5) { Thread.Sleep(30); if (!File.Exists(SetPath)) { File.Move(tmp, SetPath); break; } }      // 백신 · 동기화가 잠깐 붙잡고 있을 때
                 try { _setTime = File.GetLastWriteTimeUtc(SetPath); } catch { }   // our own write is not "changed by someone else"
             }
             catch (Exception ex) { Log("설정 저장 실패: " + ex.Message); }
@@ -170,7 +194,14 @@ namespace NowKit
             catch (System.ComponentModel.Win32Exception) { return false; }
         }
         public static string JoinArgs(IEnumerable<string> args) => string.Join(" ", args.Select(Quote));
-        public static string Quote(string a) => string.IsNullOrEmpty(a) ? "\"\"" : a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0 ? a : "\"" + a.Replace("\\\"", "\\\\\"").Replace("\"", "\\\"") + (a.EndsWith("\\") ? "\\" : "") + "\"";
+        /// <summary>Windows 명령줄의 인자 하나 (CommandLineToArgvW 규칙: 따옴표 앞과 맨 끝의 \\ 는 두 배로). 무엇이 들어 있어도 인자 하나로 남음</summary>
+        public static string Quote(string a)
+        {
+            if (string.IsNullOrEmpty(a)) return "\"\""; if (a.IndexOfAny(new[] { ' ', '\t', '\n', '\v', '"' }) < 0) return a;
+            var b = new StringBuilder("\""); int n = 0;
+            foreach (char c in a) { if (c == '\\') { n++; continue; } b.Append('\\', c == '"' ? n * 2 + 1 : n); n = 0; b.Append(c); }
+            return b.Append('\\', n * 2).Append('"').ToString();
+        }
 
         /// <summary>프로그램 실행 후 출력 받기 (창 없음). 시간 초과면 종료하고 -1</summary>
         public static int Run(string file, string args, out string output, int timeoutMs = 120000, Encoding enc = null)
@@ -238,17 +269,42 @@ namespace NowKit
                 catch { return false; }
             }
         }
-        /// <summary>고를 수 있는 테마 이름: auto, light, dark (+ 추가 테마 이름)</summary>
-        public static string[] ThemeChoices => new[] { "auto", "light", "dark" }.Concat(Meta.ExtraThemes ? Theme.All.Skip(2).Select(t => t.Name) : new string[0]).ToArray();
-        public static string ThemeLabel(string k) => k == "auto" ? "자동 (Windows 따라감)" : k == "light" ? "심플 라이트" : k == "dark" ? "심플 다크" : k;
-        public static void ApplyTheme()
+        /// <summary>고를 수 있는 테마 이름: auto, light, dark, light-plus, dark-plus, claude-light, claude-dark (+ 추가 테마 이름)</summary>
+        public static string[] ThemeChoices => ThemeIds.All.Concat(Meta.ExtraThemes ? Theme.All.Skip(2).Select(t => t.Name) : new string[0]).ToArray();
+        public static string ThemeLabel(string k) => k == "auto" ? "자동 (Windows 따라감)" : ThemeIds.Ko(k);
+        /// <summary>자동일 때 밝은 쪽 / 어두운 쪽으로 고를 수 있는 테마</summary>
+        public static string[] SideChoices(bool dark) => (dark ? ThemeIds.DarkSide : ThemeIds.LightSide).Concat(Meta.ExtraThemes ? Theme.All.Skip(2).Where(t => t.Dark == dark).Select(t => t.Name) : new string[0]).ToArray();
+        public static string SideKey(bool dark) => dark ? "theme.auto.dark" : "theme.auto.light";
+        /// <summary>지금 실제로 쓸 테마 이름 (자동이면 Windows 밝기에 맞춰 고른 쪽)</summary>
+        public static string ThemeNow
         {
-            string p = Get("theme", "auto");
+            get
+            {
+                string p = ThemeIds.Canon(Get("theme", "auto")); if (p != "auto" && ThemeChoices.Contains(p)) return p;
+                bool d = SystemDark; string s = ThemeIds.Canon(Get(SideKey(d), "")); return SideChoices(d).Contains(s) ? s : d ? "dark" : "light";
+            }
+        }
+        // 플러스 팔레트: 모든 Now 앱이 한 파일을 같이 쓰고 (포터블은 자기 폴더), 무엇을 쓸지는 앱마다 따로
+        public static PaletteBook Palettes => _book ?? (_book = new PaletteBook(Portable ? Path.Combine(DataDir, "palettes.json") : PaletteBook.SharedPath)); static PaletteBook _book;
+        static string PlusKey(bool dark) => dark ? "theme.plus.dark" : "theme.plus.light";
+        /// <summary>이 앱의 라이트/다크 플러스가 쓰는 팔레트 (지워졌으면 이 앱이 기억해 둔 것)</summary>
+        public static Palette PlusPalette(bool dark)
+        {
+            string id = Get(PlusKey(dark), dark ? "d3" : "l3"); var p = Palettes.Find(id); if (p != null && p.Dark == dark) return p;
+            p = Palette.FromCode(Get(PlusKey(dark) + ".code")); if (p != null && p.Dark == dark) return p;
+            return Palette.Preset(dark ? "d3" : "l3");
+        }
+        public static void SetPlusPalette(Palette p) { Set(PlusKey(p.Dark), p.Id); Set(PlusKey(p.Dark) + ".code", p.BuiltIn ? null : p.ToCode()); }
+        /// <summary>이름으로 테마 만들기 (설정은 바꾸지 않음)</summary>
+        public static Theme MakeTheme(string p)
+        {
+            p = ThemeIds.Canon(p);
             Theme b;
+            if (ThemeIds.IsPlus(p)) return Theme.FromPalette(PlusPalette(p == "dark-plus"));
+            if (ThemeIds.IsClaude(p)) return Theme.ClaudeEdition(p == "claude-dark");
             if (p == "light") b = Theme.All[0];
             else if (p == "dark") b = Theme.All[1];
-            else if (Meta.ExtraThemes && Theme.All.Skip(2).FirstOrDefault(x => x.Name == p) is Theme x2) b = x2;
-            else b = SystemDark ? Theme.All[1] : Theme.All[0];
+            else b = Theme.All.FirstOrDefault(x => x.Name == p) ?? Theme.All[SystemDark ? 1 : 0];
             var t = b.Clone();
             if (t.Chrome == Chrome.Modern)
             {
@@ -260,8 +316,10 @@ namespace NowKit
                 t.SidebarSelText = t.Dark ? Color.White : Mix(c, Color.Black, 0.15);
                 t.AccentText = own ? t.Dark ? Color.FromArgb(0x10, 0x11, 0x14) : Color.White : Luma(t.Accent) > 0.62 ? Color.Black : Color.White;
             }
-            T.Cur = t;
+            t.Accent2 = t.Accent; t.Ctl = t.SubText; t.Marker = Mix(t.Surface, t.Accent, t.Dark ? 0.30 : 0.16);
+            return t;
         }
+        public static void ApplyTheme() => T.Cur = MakeTheme(ThemeNow);
         public static Color Mix(Color a, Color b, double k) => Color.FromArgb((int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k));
         public static double Luma(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
 
@@ -363,7 +421,7 @@ namespace NowKit
             {
                 if (f.IsDisposed || !Seen()) return;
                 f.VisibleChanged -= h; f.Resize -= h;
-                NoFlicker.HideForGood(f);   // 옛 모습이 잠깐 보이지 않게
+                if (!(f is IRebuildHere)) NoFlicker.HideForGood(f);   // 옛 모습이 잠깐 보이지 않게
                 f.BeginInvoke(a);
             };
             f.VisibleChanged += h; f.Resize += h;
@@ -380,6 +438,8 @@ namespace NowKit
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("치명적 오류: " + e.ExceptionObject);
             I18n.Init(Get("lang", "auto"));
             ApplyTheme(); TakeOverDone();
+            // 첫 창도 화면 배율대로: 창의 위 여백(제목 표시줄 높이)은 창 스스로 배율을 정하기 전에 정해짐
+            using (var c = new Control()) T.DpiScale = T.FormScale(c);
             var ctx = new ApplicationContext();
             Form cur = null;
             Action show = null;
@@ -397,7 +457,7 @@ namespace NowKit
             {
                 if (pending || cur == null) return;
                 pending = true;
-                WhenSeen(cur, () => { pending = false; I18n.Init(Get("lang", "auto")); ApplyTheme(); show(); });
+                WhenSeen(cur, () => { pending = false; I18n.Init(Get("lang", "auto")); ApplyTheme(); if (cur is IRebuildHere r && r.RebuildHere()) return; show(); });
             };
             SystemEvents.UserPreferenceChanged += (s, e) =>
             {
@@ -406,6 +466,12 @@ namespace NowKit
                 if (d != T.Cur.Dark) RequestRebuild();
             };
             show();
+            // 이미 켜져 있을 때 또 켜면 그 창을 앞으로. 스스로 맡는 앱(알림 영역에서 도는 앱)은 그대로 둠
+            if (ShowRequested == null) ShowRequested += () =>
+            {
+                var f = cur; if (f == null || f.IsDisposed || !f.IsHandleCreated) return;
+                try { f.BeginInvoke((Action)(() => { if (f.IsDisposed) return; if (!f.Visible) f.Show(); if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal; f.Activate(); })); } catch (InvalidOperationException) { }
+            };
             Application.Run(ctx);
         }
 
@@ -414,7 +480,7 @@ namespace NowKit
         {
             if (IsAdmin) return false;
             if (RelaunchElevated(JoinArgs(args))) return true;
-            Dialogs.Error(null, Meta.Name + " 은(는) 저장 장치 · 메모리 · 시스템 설정을 다루기 때문에 관리자 권한이 필요합니다.\n권한 요청(UAC)을 허용해야 실행할 수 있습니다.");
+            Dialogs.Error(null, Meta.Title + " 은(는) 저장 장치 · 메모리 · 시스템 설정을 다루기 때문에 관리자 권한이 필요합니다.\n권한 요청(UAC)을 허용해야 실행할 수 있습니다.");
             return true;
         }
     }
